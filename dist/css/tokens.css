@@ -1,0 +1,200 @@
+/* ============================================================
+   Tangyuan Festival Design System
+   Tokens + semantic vars sampled from the Tangyuan-family illustration
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Inter:wght@400;500;600;700&family=Ma+Shan+Zheng&display=swap');
+
+:root {
+  /* -------- Brand color tokens (sampled from illustration) -------- */
+  --crimson-50:  #FBE3E5;   /* mother's shirt — soft pink wash */
+  --crimson-100: #F2C0C4;
+  --crimson-300: #D77076;
+  --crimson-500: #C8313A;   /* plum blossom — accent crimson  */
+  --crimson-600: #A33A3F;   /* daughter shirt — primary brand */
+  --crimson-700: #7A2E2A;   /* father shirt   — primary deep  */
+  --crimson-900: #4A1B19;
+
+  --gold-50:  #FBF1DE;
+  --gold-300: #E8C282;
+  --gold-500: #D9A24A;      /* mustard / grandmother top      */
+  --gold-700: #A57828;
+
+  --jade-300: #C2D3A8;
+  --jade-500: #9DB87C;      /* matcha tangyuan                 */
+  --jade-700: #6E8B52;
+
+  --skin-warm: #F5C9A5;
+
+  /* -------- Neutrals: warm cream → near-black ink -------- */
+  --paper-0:  #FFFBF3;      /* lightest – page wash      */
+  --paper-50: #F8F1E4;      /* primary cream background  */
+  --paper-100:#EFE6D3;      /* secondary surface         */
+  --paper-200:#EDE2D1;      /* table / card surface      */
+  --paper-300:#D9CCB3;      /* divider / hairline        */
+  --paper-400:#B6A98E;      /* muted text on cream       */
+
+  --ink-300: #756B65;       /* tertiary text             */
+  --ink-500: #4A4339;       /* secondary text            */
+  --ink-700: #2A2421;       /* primary text / line work  */
+  --ink-900: #1A1614;       /* highest-contrast text     */
+
+  /* -------- Semantic foreground / background -------- */
+  --fg-1: var(--ink-700);   /* primary text   */
+  --fg-2: var(--ink-500);   /* secondary text */
+  --fg-3: var(--ink-300);   /* tertiary text  */
+  --fg-on-crimson: var(--paper-0);
+  --fg-on-gold:    var(--ink-700);
+
+  --bg-1: var(--paper-50);  /* page bg        */
+  --bg-2: var(--paper-100); /* raised surface */
+  --bg-3: var(--paper-200); /* sunken surface */
+  --bg-inverse: var(--ink-700);
+
+  --border: var(--paper-300);
+  --border-strong: var(--ink-700);
+
+  /* -------- Semantic intent -------- */
+  --brand:        var(--crimson-600);
+  --brand-hover:  var(--crimson-700);
+  --brand-press:  var(--crimson-900);
+  --accent:       var(--gold-500);
+  --success:      var(--jade-700);
+  --danger:       var(--crimson-500);
+
+  /* -------- Type families -------- */
+  --font-display: 'Noto Serif SC', 'Songti SC', 'STSong', serif;
+  --font-body:    'Inter', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --font-brush:   'Ma Shan Zheng', 'Noto Serif SC', cursive;
+  --font-mono:    ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+
+  /* -------- Type scale -------- */
+  --fs-xs:   12px;
+  --fs-sm:   14px;
+  --fs-base: 16px;
+  --fs-md:   18px;
+  --fs-lg:   22px;
+  --fs-xl:   28px;
+  --fs-2xl:  36px;
+  --fs-3xl:  48px;
+  --fs-4xl:  64px;
+  --fs-5xl:  88px;
+
+  --lh-tight:  1.12;
+  --lh-snug:   1.28;
+  --lh-normal: 1.5;
+  --lh-loose:  1.72;
+
+  /* -------- Spacing scale (4px base) -------- */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  24px;
+  --space-6:  32px;
+  --space-7:  48px;
+  --space-8:  64px;
+  --space-9:  96px;
+  --space-10: 128px;
+
+  /* -------- Radii (rounded — echoes tangyuan balls) -------- */
+  --radius-xs:   4px;
+  --radius-sm:   8px;
+  --radius-md:   14px;
+  --radius-lg:   22px;
+  --radius-xl:   32px;
+  --radius-pill: 999px;
+
+  /* -------- Shadows (warm-toned, soft) -------- */
+  --shadow-xs: 0 1px 2px rgba(74, 27, 25, 0.06);
+  --shadow-sm: 0 2px 6px rgba(74, 27, 25, 0.08);
+  --shadow-md: 0 8px 22px -8px rgba(74, 27, 25, 0.18), 0 2px 6px rgba(74, 27, 25, 0.06);
+  --shadow-lg: 0 24px 48px -16px rgba(74, 27, 25, 0.22), 0 4px 10px rgba(74, 27, 25, 0.08);
+  --shadow-inset: inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -1px 0 rgba(74, 27, 25, 0.06);
+
+  /* -------- Motion -------- */
+  --ease-out:  cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast:  140ms;
+  --dur-base:  240ms;
+  --dur-slow:  420ms;
+}
+
+/* ============================================================
+   Semantic typographic primitives
+   ============================================================ */
+.t-display-xl {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: var(--fs-5xl);
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
+  color: var(--fg-1);
+}
+.t-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-tight);
+  letter-spacing: -0.015em;
+  color: var(--fg-1);
+}
+.t-h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-snug);
+  color: var(--fg-1);
+}
+.t-h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--fs-xl);
+  line-height: var(--lh-snug);
+  color: var(--fg-1);
+}
+.t-h3 {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+  color: var(--fg-1);
+}
+.t-body {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: var(--fs-base);
+  line-height: var(--lh-normal);
+  color: var(--fg-1);
+}
+.t-body-sm {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--fg-2);
+}
+.t-caption {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+.t-brush {
+  font-family: var(--font-brush);
+  font-weight: 400;
+  color: var(--brand);
+}
+.t-mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--fg-2);
+}
+
+/* Base reset for previews */
+html, body { background: var(--bg-1); color: var(--fg-1); }
+body { font-family: var(--font-body); margin: 0; }
+* { box-sizing: border-box; }
