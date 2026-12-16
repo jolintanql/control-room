@@ -108,8 +108,8 @@
     { id: 'DP-06', incident_id: 'INC-0415', unit_id: 'U-C31', assigned_at: 'T-1h', eta: 'T-55m', role: 'Search' },
     { id: 'DP-07', incident_id: 'INC-0415', unit_id: 'U-FE2', assigned_at: 'T-55m', eta: 'T-50m', role: 'Search' },
     { id: 'DP-08', incident_id: 'INC-0415', unit_id: 'U-K94', assigned_at: 'T-8m', eta: 'T+4m', role: 'Track' },
-    { id: 'DP-09', incident_id: 'INC-0419', unit_id: 'U-C51', assigned_at: 'T-25m', eta: 'T-20m', role: 'Scene' },
-    { id: 'DP-10', incident_id: 'INC-0419', unit_id: 'U-FRCJ1', assigned_at: 'T-24m', eta: 'T-18m', role: 'Intercept east' },
+    { id: 'DP-09', incident_id: 'INC-0419', unit_id: 'U-C51', assigned_at: 'T-25m', eta: 'T-20m', role: 'Scene', arrived_at: 'T-20m', engaged_at: 'T-19m', deployment_status: 'Engaged' },
+    { id: 'DP-10', incident_id: 'INC-0419', unit_id: 'U-FRCJ1', assigned_at: 'T-24m', eta: 'T-18m', role: 'Intercept east', deployment_status: 'Dispatched' },
     { id: 'DP-11', incident_id: 'INC-0421', unit_id: 'U-FRCA2', assigned_at: 'T-13m', eta: 'T-9m', role: 'Scene' },
     { id: 'DP-12', incident_id: 'INC-0421', unit_id: 'U-C14', assigned_at: 'T-13m', eta: 'T-8m', role: 'Cordon' }
   ]);
@@ -161,8 +161,6 @@
   addSeed('annotations', [
     { id: 'REF-CORDON-0421', protected: true, tool: 'cordon', label: 'Exit H cordon — 50 m', color: '#FF4D5E',
       geom: { type: 'Point', coordinates: [103.85150, 1.28390] }, radius: 50, created_at: 'T-12m', author: 'Ops Room' },
-    { id: 'REF-AREA-0412', protected: true, tool: 'area', label: 'Search area north of canal', color: '#FFB020',
-      geom: { type: 'Polygon', coordinates: [[[103.8580, 1.3060], [103.8700, 1.3060], [103.8700, 1.3220], [103.8580, 1.3220], [103.8580, 1.3060]]] }, created_at: 'T-28m', author: 'Ops Room' },
     { id: 'REF-ROUTE-0419', protected: true, tool: 'route', label: 'Intercept route FRC-J1', color: '#34D399',
       geom: { type: 'LineString', coordinates: [[103.7090, 1.3404], [103.7140, 1.3415], [103.7250, 1.3380], [103.7380, 1.3300]] }, created_at: 'T-23m', author: 'Ops Room' }
   ]);

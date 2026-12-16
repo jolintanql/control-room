@@ -12,20 +12,17 @@
     if(!phase)return '';
     if(phase==='confirmed')return '<span class="badge ok identity-phase">Confirmed suspect</span>';
     if(phase!=='candidates')return '<span class="badge warn identity-phase">Unverified POI</span>';
-    var top=best&&best.match_confidence||78;
-    var names=['Daniel Koh','Vincent Goh','Wei Ming Tan'];
-    var candidates=names.map(function(name,index){var record=Store.where('identity_candidates',function(c){return c.name===name;})[0];return {name:record?record.name:name,score:top-[0,14,22][index]};});
-    return '<details class="esp-candidates" open><summary>Suspected candidates <span>(from ESP)</span></summary><ol>'+candidates.map(function(c){return '<li><strong>'+esc(c.name)+'</strong><span>'+c.score+'%</span></li>';}).join('')+'</ol></details>';
+    return '';
   }
   function scenarioCompact(p){
     var best=Rules.bestImage(images(p.id)),confirmed=p.identity_state==='confirmed';
-    return '<div class="subject-summary"><div class="subject-summary-top">'+(best?'<button class="subject-mini-photo" data-open-person="'+esc(p.id)+'"><img data-poi-image="'+esc(best.id)+'" src="'+esc(best.src)+'" alt="'+esc(p.name)+'"></button>':'')+'<div><h4>'+esc(confirmed?p.name:'Unverified POI')+'</h4>'+(p.identity_state==='candidates'?'<span class="badge warn">ESP matches found</span>':confirmed?identityHtml(p,best):'')+'</div></div>'+(!confirmed&&best&&best.match_confidence?'<div class="stills-match">'+esc(best.match_confidence)+'% match confidence · provisional</div>':'')+(p.identity_state==='candidates'?identityHtml(p,best):'')+'<p class="subject-description">'+Store.listValue(p.clothing).map(esc).join(' · ')+'</p></div>';
+    return '<div class="subject-summary"><div class="subject-summary-top">'+(best?'<button class="subject-mini-photo" data-open-person="'+esc(p.id)+'"><img data-poi-image="'+esc(best.id)+'" src="'+esc(best.src)+'" alt="'+esc(p.name)+'"></button>':'')+'<div><h4>'+esc(confirmed?p.name:'Unverified POI')+'</h4>'+(p.identity_state==='candidates'?'<span class="badge warn">UDS matches found</span>':confirmed?identityHtml(p,best):'')+'</div></div>'+(!confirmed&&best&&best.match_confidence?'<div class="stills-match">'+esc(best.match_confidence)+'% match confidence · provisional</div>':'')+(p.identity_state==='candidates'?identityHtml(p,best):'')+'<p class="subject-description">'+Store.listValue(p.clothing).map(esc).join(' · ')+'</p></div>';
   }
   function compact(id){
     var p=Store.get('pois',id);if(!p)return '<div class="empty">No subject linked.</div>';
-    if(p.identity_state)return scenarioCompact(p);
+    if(p.identity_state)return scenarioCompact(p) + SubjectDescription.card(p);
     var list=images(id),best=list[0],dec=confirmed(id),candidate=dec&&Store.get('identity_candidates',dec.candidate_id);
-    return '<div class="subject-summary"><div class="subject-summary-top">'+(best?'<button class="subject-mini-photo" data-open-person="'+esc(id)+'"><img data-poi-image="'+esc(best.id)+'" src="'+esc(best.src)+'" alt="'+esc(best.caption)+'"></button>':'')+'<div><h4>'+esc(candidate?candidate.name:p.name)+'</h4><div class="pop-row"><span class="badge '+(dec?'ok':'warn')+'">'+(dec?'Identity confirmed':'Identity unverified')+'</span><span class="badge outline">'+esc(p.role)+'</span></div><p>'+esc(p.age)+' · '+esc(p.height)+' · '+esc(p.build)+'</p><p class="muted">'+esc(p.pic_no||p.id)+'</p></div></div>'+(best&&best.match_confidence?'<div class="stills-match">'+esc(best.match_confidence)+'% match confidence · provisional</div>':'')+'<div class="subject-mini-heading">Description & observations</div>'+'<p class="subject-description">'+Store.listValue(p.features).concat(Store.listValue(p.clothing)).filter(function(value,index,list){return list.indexOf(value)===index;}).map(esc).join(' · ')+'</p>'+'</div>';
+    return '<div class="subject-summary"><div class="subject-summary-top">'+(best?'<button class="subject-mini-photo" data-open-person="'+esc(id)+'"><img data-poi-image="'+esc(best.id)+'" src="'+esc(best.src)+'" alt="'+esc(best.caption)+'"></button>':'')+'<div><h4>'+esc(candidate?candidate.name:p.name)+'</h4><div class="pop-row"><span class="badge '+(dec?'ok':'warn')+'">'+(dec?'Identity confirmed':'Identity unverified')+'</span><span class="badge outline">'+esc(p.role)+'</span></div><p>'+esc(p.age)+' · '+esc(p.height)+' · '+esc(p.build)+'</p><p class="muted">'+esc(p.pic_no||p.id)+'</p></div></div>'+(best&&best.match_confidence?'<div class="stills-match">'+esc(best.match_confidence)+'% match confidence · provisional</div>':'')+'<div class="subject-mini-heading">Description & observations</div>'+'<p class="subject-description">'+Store.listValue(p.features).concat(Store.listValue(p.clothing)).filter(function(value,index,list){return list.indexOf(value)===index;}).map(esc).join(' · ')+'</p>'+'</div>'+SubjectDescription.card(p);
   }
   function similarity(c){
     var probe=Store.get('identity_probes',c.probe_id),raw=Number(c.raw_score);

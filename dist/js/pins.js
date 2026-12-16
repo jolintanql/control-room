@@ -24,7 +24,7 @@
      sighting  small dot on the sighting trail
      projected hollow ring — a guess, not a report
      call      small disc, phone icon
-     camera    rounded square, cctv/video icon
+     camera    coloured disc, CCTV line icon
      anno      annotation: pin / hazard / evidence / pin text chip
      guess     diamond (rotated square)
      placard   label only, no icon (reference places, high-rise heights)
@@ -48,12 +48,27 @@
 
   // Each pin kind has its own size. The dot is drawn at this size and, on the flat map, the
   // Leaflet icon box is set to the same value, so the dot lands exactly on its coordinate.
-  var SIZE = { incident: 42, unit: 38, call: 18, camera: 18, bodycam: 18,
+  var SIZE = { incident: 42, unit: 38, call: 18, camera: 26, bodycam: 18,
                sighting: 14, projected: 22, guess: 18, anno: 26, placard: 26 };
 
   function sizeFor(o) { if(o.kind==='call'&&o.order)return 30; if(o.kind==='anno'&&typeof o.size==='number'&&isFinite(o.size))return Math.max(window.Draw&&Draw.symbol(o.tool)?40:24,Math.min(144,o.size)); if(o.kind==='anno'&&window.Draw&&Draw.symbol(o.tool))return 52; return o.kind === 'anno' && (o.tool === 'text' || o.tool === 'note') ? 8 : (SIZE[o.kind] || 26); }
+  function setLabelScale(container, zoom) {
+    if (!container || !Number.isFinite(zoom)) return 1;
+    var stops = [[5,.62],[7,.69],[9,.77],[11,.86],[13,.94],[15,1]];
+    var scale = stops[0][1];
+    for (var i=1;i<stops.length;i++) {
+      var a=stops[i-1],b=stops[i];
+      if (zoom <= b[0]) { var t=Math.max(0,(zoom-a[0])/(b[0]-a[0])); scale=a[1]+(b[1]-a[1])*t; break; }
+      scale=b[1];
+    }
+    const iconScale = Math.max(.28, Math.min(1, .28 + (zoom - 8) * .09));
+    container.style.setProperty('--map-icon-scale', iconScale.toFixed(3));
+    container.style.setProperty('--map-label-scale', scale.toFixed(3));
+    return scale;
+  }
 
   function dimensions(o){
+    if(o.formPoint)return {width:22,height:22};
     var size=sizeFor(o),sym=o.kind==='anno'&&window.Draw&&Draw.symbol(o.tool),oval=sym&&sym.symbol==='oval';
     var minW=sym?40:24,minH=oval?24:minW;
     return {width:typeof o.width==='number'&&isFinite(o.width)?Math.max(minW,Math.min(320,o.width)):size,
@@ -80,9 +95,11 @@
 
     if (kind === 'unit') {
       cls.push('pin-round');
+      if(o.rushStage)cls.push('pin-rush-unit','sr-stage-'+o.rushStage.key);
       pc('#FF4D5E');
       body = ic(ICON.unit[o.key] || 'car', 18)+'<b class="unit-type-code">'+esc(unitCode(o))+'</b>';
-      name = null;
+      name = o.showCallsign ? o.label : null;
+      o = Object.assign({}, o, {sub:null});
     } else if (kind === 'incident') {
       // severity comes from the .pin-sev-* class, so only push --pc if a colour was given
       cls.push('pin-round', 'pin-lg', 'pin-sev-' + (o.sev || 'Low').toLowerCase());
@@ -93,7 +110,7 @@
       cls.push('pin-round', 'pin-sm');
       if (o.nomove) cls.push('pin-nomove');
       pc('#C8313A');
-      name = null;   // the trail dots are not named; the report names them
+      cls.push('pin-sighting-label');
     } else if (kind === 'projected') {
       cls.push('pin-round', 'pin-proj');
       if (o.confirmed) cls.push('pin-confirmed');
@@ -106,9 +123,10 @@
       if(o.order)cls.push('pin-call-sequence');
       if(o.order===1)cls.push('pin-call-first');
     } else if (kind === 'camera' || kind === 'bodycam') {
-      cls.push('pin-square', 'pin-sm');
-      pc('#22D3EE');
-      body = ic(ICON[kind], 14);
+      cls.push(kind === 'camera' ? 'pin-round' : 'pin-square', 'pin-sm');
+      pc(kind === 'camera' ? '#9FBFD8' : '#22D3EE');
+      body = kind === 'camera' ? '<svg class="camera-glyph" viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor" stroke="none"><rect x="2" y="8" width="20" height="16" rx="3"/><path d="M23 13l7-4v14l-7-4z"/></g></svg>' : ic(ICON[kind], 14);
+      if (kind === 'camera' && Number.isFinite(o.bearing)) decls.push('--camera-angle:' + (o.bearing + 90) + 'deg');
       o=Object.assign({},o,{sub:null});
       if (o.off) cls.push('pin-off');
     } else if (kind === 'guess') {
@@ -122,7 +140,16 @@
       pc('var(--tx-2)');
       body = o.icon ? ic(o.icon, 11) : '';
     } else if (kind === 'anno') {
-      if(symbol){cls.push('pin-annotation-symbol','pin-symbol-'+symbol.symbol);if(o.tool==='ambulance')cls.push('pin-ambulance');pc(symbol.color);body=Draw.symbolHtml(symbol);name=null;}
+      if(symbol){
+        cls.push('pin-annotation-symbol','pin-symbol-'+symbol.symbol);
+        if(o.tool==='ambulance')cls.push('pin-ambulance');
+        pc(symbol.color);
+        if(o.formPoint){
+          cls.push('pin-form-point');
+          body='<span class="form-point-ring" aria-hidden="true"></span><b class="form-point-code">'+esc(symbol.code)+'</b>';
+        }else body=Draw.symbolHtml(symbol);
+        name=null;
+      }
       else if (o.tool === 'text' || o.tool === 'note') {
         // text and notes ARE the label — no icon, no disc
         cls.push('pin-note');
@@ -134,42 +161,79 @@
       }
     }
 
+    if (o.compactSighting) cls.push('pin-sighting-label');
     if (o.protected) cls.push('pin-protected');
     if (o.sub) cls.push('pin-has-sub');
 
+    var timedSighting = kind === 'sighting' && Number.isFinite(o.sightingTime);
     var labelHtml = '';
-    if (kind!=='unit' && (name || o.sub)) {
+    if (o.compactSighting && kind==='anno') {
+      const [subject,...time]=String(o.sub||'Sighting').split(' · ');
+      const rows=String(name||'').split('\n').filter(Boolean).map(line=>{
+        const match=/^(Appearance|Clothing|Weapon|Tattoo|Other details): (.*)$/.exec(line);
+        return match ? '<span class="sighting-card-row"><strong>'+esc(match[1])+'</strong><span>'+esc(match[2])+'</span></span>' :
+          '<span class="sighting-card-observation">'+esc(line)+'</span>';
+      }).join('');
+      labelHtml='<span class="pin-tag sighting-map-card"><span class="sighting-card-head"><strong>'+esc(subject)+'</strong>'+
+        (time.length?'<span>'+esc(time.join(' · '))+'</span>':'')+'</span>'+
+        (o.sightingPhoto?'<img class="sighting-card-photo" src="'+esc(o.sightingPhoto)+'" alt="Sighting photo" draggable="false">':'')+
+        '<span class="sighting-card-details">'+rows+'</span></span>';
+    } else if (name || o.sub || timedSighting) {
       labelHtml =
         '<span class="pin-tag">' +
           (name ? '<span class="pin-name">' + esc(name) + '</span>' : '') +
+          (kind==='unit'&&o.femaleCrew ? femaleCrewBadge() : '') +
           (o.sub ? '<span class="pin-sub">' + esc(o.sub) + '</span>' : '') +
+          (timedSighting ? '<span class="pin-age" data-ago="' + o.sightingTime + '">' + esc(U.ago(o.sightingTime)) + '</span>' : '') +
+          (kind === 'sighting' && o.verified === false ? '<span class="pin-unverified" aria-label="Unverified" title="Unverified">?</span>' : '') +
         '</span>';
     }
-    var side = kind==='camera'||kind==='bodycam'?'bottom':o.side || 'right';
+    var side = kind==='unit'||(kind==='anno'&&o.tool==='hazard')?'top':kind==='camera'||kind==='bodycam'?'bottom':o.side || 'right';
+    if(kind==='camera'||kind==='bodycam'){
+      var status=feedStatus(o.status);
+      body+='<i class="feed-state feed-'+status.toLowerCase()+'" title="Feed status: '+status+'" aria-label="Feed status: '+status+'"></i>';
+    }
     return '<span class="' + cls.join(' ') + (labelHtml ? ' pin-side-' + side : '') + '"'+(kind==='anno'&&o.id?' data-annotation-id="'+esc(o.id)+'"':'')+' style="' + decls.join(';') + '">' +
-      (name ? '<span class="pin-lead"></span>' : '') +
       '<span class="pin-dot">' + body + '</span>' +
       labelHtml +
-      (kind==='call'&&o.description?'<span class="pin-call-description">'+esc(o.description)+'</span>':'')+
+      (kind==='call'&&o.description?'<span class="pin-call-description'+(o.hideDescription?' pin-call-description-actionable':'')+'">'+esc(o.description)+
+        (o.hideDescription?'<button type="button" class="pin-call-description-hide" title="Hide call label" aria-label="Hide label for call '+esc(o.order)+'">'+ic('chevD',13)+'</button>':'')+'</span>':'')+
       (o.cameraId?'<span class="pin-camera-shortcut">'+ic('camera',11)+esc(o.cameraId)+(o.cameraCount>1?' +'+(o.cameraCount-1):'')+'</span>':'')+
       (o.callOrder?'<button type="button" class="pin-map-call" title="View call '+esc(o.callOrder)+'" aria-label="View call '+esc(o.callOrder)+'">'+ic('phone',11)+'<b>'+esc(o.callOrder)+'</b></button>':'')+
     '</span>';
   }
 
   // Returns an element ready to hand to a map engine. `make` adds it for you.
+  function feedStatus(raw){
+    var status=String(raw||'').toLowerCase();
+    return ['online','live'].includes(status)?'Online':status==='offline'?'Offline':'Unknown';
+  }
   function el(o) {
     var wrap = document.createElement('div');
     wrap.className = 'pin-wrap';
     wrap.innerHTML = htmlFor(o);
     var inner = wrap.firstChild;
     if (o && o.title !== false) wrap.title = o.title || [o.label, o.sub].filter(Boolean).join(' · ');
+    if(o.kind==='camera'||o.kind==='bodycam')wrap.title+=' · Feed '+feedStatus(o.status);
+    if (o.hideDescription && o.description) {
+      var hideButton = inner.querySelector('.pin-call-description-hide');
+      ['pointerdown','mousedown','touchstart','dblclick'].forEach(function(type){
+        hideButton.addEventListener(type,function(e){e.stopPropagation();});
+      });
+      hideButton.addEventListener('click',function(e){
+        e.stopPropagation();
+        if(e.detail===0)wrap.focus({preventScroll:true});
+        hideButton.parentNode.remove();
+        o.hideDescription();
+      });
+    }
     if (o && (o.click||o.callClick)) {
       wrap.style.cursor = 'pointer';
       var clickTimer;
       wrap.addEventListener('click',function(e){e.stopPropagation();if(e.target.closest('.pin-map-call')&&o.callClick){o.callClick(e);return;}if(!o.click)return;if(o.dblclick){clearTimeout(clickTimer);clickTimer=setTimeout(function(){o.click(e);},500);}else o.click(e);});
       if(o.dblclick)wrap.addEventListener('dblclick',function(e){e.preventDefault();e.stopPropagation();clearTimeout(clickTimer);o.dblclick(e);});
     }
-    if(o.dblclick)wrap.title=(wrap.title?wrap.title+' · ':'')+'Double-click to move or resize';
+    if(o.dblclick)wrap.title=(wrap.title?wrap.title+' · ':'')+(o.doubleClickHint || 'Double-click to move or resize');
     wrap._pin = inner;
     return wrap;
   }
@@ -257,6 +321,10 @@
 
   // Separate nearby display symbols while retaining their geographic anchors.
   function spread(map,markers) {
+    if (map.getZoom() < 13) {
+      markers.forEach(marker => { if (marker._opts?.kind) marker.setOffset([0, 0]); });
+      return;
+    }
     var canvas=map.getCanvas(),width=canvas.clientWidth,height=canvas.clientHeight,placed=[];
     var ranked=markers.slice().sort(function(a,b){
       function rank(m){var k=(m._opts||{}).kind;return k==='incident'?5:k==='anno'?4:!k?3:k==='unit'?2:1;}
@@ -268,9 +336,14 @@
       var p=map.project(m.getLngLat()),photo=!kind&&e.classList.contains('footage-still-marker');
       var w=photo?160:kind==='camera'||kind==='bodycam'?76:kind==='incident'?130:kind==='unit'?48:32;
       var h=photo?184:kind==='camera'||kind==='bodycam'?58:kind==='incident'?50:kind==='unit'?48:32;
-      function box(dx,dy){return {l:p.x+dx-w/2-7,r:p.x+dx+w/2+7,t:p.y+dy-(photo?h:kind==='incident'?95:h/2)-7,b:p.y+dy+(photo?0:h/2)+7};}
+      if(kind==='anno'){
+        var size=dimensions(o);
+        w=o.formPoint?Math.max(size.width,44):size.width;
+        h=o.formPoint?size.height+32:size.height;
+      }
+      function box(dx,dy){return {l:p.x+dx-w/2-7,r:p.x+dx+w/2+7,t:p.y+dy-(photo?h:kind==='incident'?95:o.formPoint?h-11:h/2)-7,b:p.y+dy+(photo?0:o.formPoint?11:h/2)+7};}
       var candidates=[[0,0]];
-      if(kind!=='incident')for(var radius=44;radius<=308;radius+=44)for(var a=0;a<12;a++){var angle=a*Math.PI/6;candidates.push([Math.round(Math.cos(angle)*radius),Math.round(Math.sin(angle)*radius)]);}
+      if(kind!=='incident' && kind!=='anno' && kind!=='sighting' && !o.fixedPosition && !photo)for(var radius=44;radius<=308;radius+=44)for(var a=0;a<12;a++){var angle=a*Math.PI/6;candidates.push([Math.round(Math.cos(angle)*radius),Math.round(Math.sin(angle)*radius)]);}
       var chosen=candidates[0],best=Infinity;
       candidates.some(function(c){
         var b=box(c[0],c[1]),hits=placed.filter(function(x){return overlap(b,x);}).length;
@@ -278,7 +351,7 @@
         if(hits<best){best=hits;chosen=c;}
         return hits===0;
       });
-      if(kind==='anno'){placed.push(box(0,0));return;}
+      if(kind==='anno'||kind==='camera'){placed.push(box(0,0));return;}
       placed.push(box(chosen[0],chosen[1]));m.setOffset(chosen);
       var line=e.querySelector('.pin-anchor-line');if(line)line.remove();
     });
@@ -290,6 +363,7 @@
       if (frame != null) return;
       frame = requestAnimationFrame(function () {
         frame = null;
+        setLabelScale(map.getContainer(), map.getZoom());
         if(opts&&opts.spread)spread(map,getMarkers());
         declutter(getMarkers().map(function (m) {
           var o = m._opts || {};
@@ -298,6 +372,13 @@
       });
     }
     map.on('moveend', schedule); map.on('zoomend', schedule); map.on('resize', schedule);
+    function updateBearing() {
+      map.getContainer().style.setProperty('--camera-map-bearing', map.getBearing() + 'deg');
+    }
+    map.on('zoom', () => setLabelScale(map.getContainer(), map.getZoom()));
+    map.on('rotate', updateBearing);
+    updateBearing();
+    setLabelScale(map.getContainer(), map.getZoom());
     return schedule;
   }
 
@@ -311,14 +392,83 @@
     var first=text.split(/[.!?](?:\s|$)/)[0],words=first.split(/\s+/);
     return words.length>9?words.slice(0,9).join(' ')+'…':first;
   }
+  function callDetails(call, order) {
+    var heading = order ? 'Call '+order : call.id;
+    var time = U.hhmmss(call.time_ms);
+    var caller = Store.get('caller_profiles', call.caller_profile_id) || {};
+    var metadata = [caller.label, caller.language, order?'Unverified report':''].filter(Boolean).map(esc).join(' · ');
+    return '<div class="call-order-detail"><header class="call-popup-heading"><b>'+esc(heading)+'</b><span>'+esc(time)+'</span></header>'+
+      '<p>'+esc(call.text||call.summary)+'</p>'+(metadata?'<small>'+metadata+'</small>':'')+'</div>';
+  }
   function showCall(map,c,order,markerOffset) {
     if(!map||!window.maplibregl)return;
     if(callPopup)callPopup.remove();
-    var cp=Store.get('caller_profiles',c.caller_profile_id)||{};
     callPopup=new maplibregl.Popup({maxWidth:'300px',offset:markerOffset?[markerOffset.x,markerOffset.y-20]:20,className:'call-order-popup'})
-      .setLngLat([c.lng,c.lat]).setHTML('<div class="call-order-detail"><b>Call '+order+(order===1?' · First received':'')+'</b><small>'+esc(c.incident_id)+' · '+esc(c.id)+'</small><strong>Received '+U.hhmmss(c.time_ms)+'</strong><small>'+esc(cp.label||'Caller')+'</small><p>'+esc(c.text)+'</p></div>').addTo(map);
+      .setLngLat([c.lng,c.lat]).setHTML(callDetails(c,order)).addTo(map);
     UI.mapPopup(callPopup,map);
+    var opened=callPopup;opened.on('close',function(){if(callPopup===opened)callPopup=null;});
+    return opened;
   }
-  window.Pins = { callSummary:callSummary, orderedCalls:orderedCalls, showCall:showCall, dimensions:dimensions, sizeFor:sizeFor, make: make, el: el, html: htmlFor, clear: clear, ICON: ICON,
-    spread:spread, leafletIcon: leafletIcon, declutter: declutter, watch: watch };
+  function unitCrew(unit) {
+    var members=unit.crew_members;
+    if(typeof members==='string'){
+      try{members=JSON.parse(members);}catch(error){members=null;}
+    }
+    var roster=Array.isArray(members)?members.filter(function(member){
+      return typeof member?.name==='string'&&member.name.trim();
+    }):[];
+    var demo=window.DEMO_UNIT_CREWS?.[unit.id];
+    var legacyCrew=typeof unit.crew==='string'?unit.crew.trim():'';
+    var hasNamedCrew=legacyCrew&&!/^sample crew$/i.test(legacyCrew);
+    if(!roster.length&&demo&&(!hasNamedCrew||demo.originalCrew===unit.crew))roster=demo.members;
+    if(!roster.length&&hasNamedCrew){
+      roster=legacyCrew.split(/\s*\/\s*/).filter(function(name){return name.trim();})
+        .map(function(name){return {name:name.trim(),role:'Crew member'};});
+    }
+    var lead=typeof unit.team_leader==='string'?unit.team_leader.trim():'';
+    if(lead){
+      var isNamedLeader=function(member){return member.name.trim().toLowerCase()===lead.toLowerCase();};
+      roster=[{...roster.find(isNamedLeader),name:lead,role:'Team leader'},...roster.filter(function(member){return !isNamedLeader(member);})];
+    }
+    function isLeader(member){return /^(team leader|team lead|crew lead|tl)$/i.test(String(member.role||'').trim());}
+    return roster.slice().sort(function(a,b){return Number(isLeader(b))-Number(isLeader(a));});
+  }
+
+  var crewVehicleKinds=new Set(['frc','patrol','amb','ambulance','pl','rt','lfav','hmv']);
+  function vehicleHasFemaleCrew(unit,roster) {
+    return crewVehicleKinds.has(String(unit.kind).toLowerCase())&&(roster||unitCrew(unit)).some(function(member){
+      return /^(f|female)$/i.test(String(member.gender||'').trim());
+    });
+  }
+
+  function femaleCrewBadge() {
+    return '<span class="unit-female-crew" role="img" aria-label="Female crew member onboard" title="Female crew member onboard">F</span>';
+  }
+
+  function unitDetails(unit,rushStage) {
+    var incident=unit.incident_id&&Store.get('incidents',unit.incident_id);
+    var meta=[rushStage?.label||unit.status,unit.division,unit.incident_id&&(incident?Store.incidentLabel(incident):unit.incident_id)]
+      .filter(Boolean).map(esc).join(' · ');
+    var crew=unitCrew(unit);
+    return '<section class="unit-map-details" aria-label="Resource details"><header><strong>'+esc(unit.callsign||unit.id)+'</strong>'+
+      (vehicleHasFemaleCrew(unit,crew)?femaleCrewBadge():'')+'</header>'+
+      (crew.length?'<ul class="unit-map-crew">'+crew.map(function(member){
+        return '<li><strong>'+esc(member.name)+'</strong><span>'+esc(member.role||'Crew member')+'</span></li>';
+      }).join('')+'</ul>':'<p class="unit-map-empty">Crew not recorded</p>')+
+      (meta?'<footer class="unit-map-meta">'+meta+'</footer>':'')+'</section>';
+  }
+
+  var unitPopup=null;
+  function showUnit(map,unit,markerOffset,rushStage) {
+    if(!map||!window.maplibregl)return;
+    unitPopup?.remove();
+    var popup=new maplibregl.Popup({maxWidth:'300px',offset:markerOffset?[markerOffset.x,markerOffset.y-16]:16,
+      className:'unit-map-popup'}).setLngLat([unit.lng,unit.lat]).setHTML(unitDetails(unit,rushStage)).addTo(map);
+    unitPopup=popup;
+    popup.on('close',function(){if(unitPopup===popup)unitPopup=null;});
+    return UI.mapPopup(popup,map);
+  }
+
+  window.Pins = { vehicleHasFemaleCrew:vehicleHasFemaleCrew, unitDetails:unitDetails, showUnit:showUnit, feedStatus:feedStatus, callSummary:callSummary, callDetails:callDetails, orderedCalls:orderedCalls, showCall:showCall, dimensions:dimensions, sizeFor:sizeFor, make: make, el: el, html: htmlFor, clear: clear, ICON: ICON,
+    spread:spread, leafletIcon: leafletIcon, declutter: declutter, watch: watch, setLabelScale:setLabelScale };
 })();

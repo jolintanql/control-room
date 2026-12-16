@@ -12,7 +12,7 @@
     } catch (e) { return fallback; }
   }
   function lsSet(key, val) {
-    try { localStorage.setItem(LS_PREFIX + key, JSON.stringify(val)); } catch (e) {}
+    try { localStorage.setItem(LS_PREFIX + key, JSON.stringify(val)); return true; } catch (e) { return false; }
   }
 
   // ---------- DOM ----------
@@ -122,9 +122,11 @@
     building: '<rect x="5" y="3" width="14" height="18"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
     file: '<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5"/><path d="M9 13h7M9 17h7"/>',
+    shirt: '<path d="m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4c-.6 3-7.4 3-8 0Z"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     play: '<path d="M7 4v16l13-8z"/>',
     pause: '<path d="M7 4h3v16H7zM14 4h3v16h-3z"/>',
+    eyeOff: '<path d="m3 3 18 18M10.6 10.7a2 2 0 0 0 2.7 2.7M9.8 5.3A11 11 0 0 1 12 5c6 0 10 7 10 7a15 15 0 0 1-2.6 3.2M6 6.7A17 17 0 0 0 2 12s4 7 10 7a10 10 0 0 0 4.3-1"/>',
     eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
     check: '<path d="m5 12 5 5 9-10"/>',
@@ -138,8 +140,10 @@
     poly: '<path d="m12 3 9 7-4 11H7L3 10z"/>',
     circle: '<circle cx="12" cy="12" r="8"/>',
     arrow: '<path d="M4 20 20 4"/><path d="M10 4h10v10"/>',
+    straightLine: '<path d="M4 19L20 5"/>',
     route: '<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/>',
     pen: '<path d="M4 20c4-1 4-7 8-8s4 4 8 2"/>',
+    pencil: '<path d="m15.5 5.5 3 3M4 20l4.75-1 11.5-11.5a2.12 2.12 0 0 0-3-3L5.75 16 4 20z"/>',
     text: '<path d="M5 5h14M12 5v15"/>',
     incidentLocation: '<path d="M12 3 2 21h20z"/><path d="M12 10v5"/><path d="M12 18h.01"/>',
     hazard: '<path d="M12 3 2 21h20z"/><path d="M12 10v4M12 17h.01"/>',
