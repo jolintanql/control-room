@@ -18,6 +18,30 @@
     });
   }
 
+  var URGENCY_BY_SEVERITY = { Critical: 'Most Urgent', High: 'Urgent', Medium: 'Non Urgent', Low: 'Non Urgent' };
+  function incidentUrgency(inc) {
+    var recorded = String(inc.urgency || '').trim();
+    if (!recorded) return URGENCY_BY_SEVERITY[inc.severity] || '';
+    var normal = recorded.toLowerCase().replace(/[- ]/g, '');
+    return Object.values(URGENCY_BY_SEVERITY).find(function (label) {
+      return label.toLowerCase().replace(/ /g, '') === normal;
+    }) || recorded;
+  }
+
+  // Incident links form one level under a master incident.
+  function masterIncident(incident) {
+    if (!incident || !incident.master_incident_id || incident.master_incident_id === incident.id || Store.isIncidentDraft(incident)) return null;
+    var master = Store.get('incidents', incident.master_incident_id);
+    return master && !master.master_incident_id && !Store.isIncidentDraft(master) ? master : null;
+  }
+
+  function linkedIncidents(master) {
+    if (!master || master.master_incident_id || Store.isIncidentDraft(master)) return [];
+    return sortIncidents(Store.where('incidents', function (incident) {
+      return incident.id !== master.id && incident.master_incident_id === master.id && !Store.isIncidentDraft(incident);
+    }));
+  }
+
   // ---- Identity: score cap by probe clarity. Never 100%. ----
   var CLARITY_CAP = { High: 0.88, Medium: 0.80, Low: 0.62 };
   function cappedScore(raw, clarity) {
@@ -78,7 +102,7 @@
   var CONF_CLASS = { HIGH: 'conf-high', MEDIUM: 'conf-med', LOW: 'conf-low' };
 
   window.Rules = {
-    isSerious: isSerious, sevRank: sevRank, sortIncidents: sortIncidents,
+    isSerious: isSerious, masterIncident: masterIncident, linkedIncidents: linkedIncidents, incidentUrgency: incidentUrgency, sevRank: sevRank, sortIncidents: sortIncidents,
     CLARITY_CAP: CLARITY_CAP, CLARITY_RANK: CLARITY_RANK, cappedScore: cappedScore, bestImage: bestImage,
     keyImages: keyImages, supportingImages: supportingImages, promoteBetterImage: promoteBetterImage,
     movementPair: movementPair, lerpPos: lerpPos, CONF_CLASS: CONF_CLASS

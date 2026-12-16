@@ -16,7 +16,7 @@
 
   addSeed('divisions', [
     { id: 'DIV-A', code: 'A', name: 'Central', lat: 1.2797, lng: 103.8414 },
-    { id: 'DIV-D', code: 'D', name: 'Clementi', lat: 1.3146, lng: 103.7650 },
+    { id: 'DIV-D', code: 'D', name: 'Clementi', expected_resource_types: ['FRC'], lat: 1.3146, lng: 103.7650 },
     { id: 'DIV-E', code: 'E', name: 'Tanglin', lat: 1.3163, lng: 103.8466 },
     { id: 'DIV-F', code: 'F', name: 'Ang Mo Kio', lat: 1.3755, lng: 103.8466 },
     { id: 'DIV-G', code: 'G', name: 'Bedok', lat: 1.3337, lng: 103.9361 },
@@ -33,8 +33,9 @@
       lat: 1.33480, lng: 103.84905, place: 'Lor 4 Toa Payoh', division: 'DIV-E', reported_at: 'T-2h',
       summary: '78-year-old man with dementia left home on foot early this morning. No phone. Family last saw him near the void deck.',
       poi_id: 'POI-02', weapon: 'None', injuries: 'None known' },
-    { id: 'INC-0419', title: 'Hit-and-run — pedestrian struck', type: 'Traffic', severity: 'Critical', status: 'Active',
+    { id: 'INC-0419', hashtags: ['PERSONINJURED'], title: 'Hit-and-run — pedestrian struck', type: 'Traffic', severity: 'Critical', status: 'Active',
       lat: 1.34040, lng: 103.70900, place: 'Jurong West Ave 1', division: 'DIV-J', reported_at: 'T-26m',
+      sudden_rush_requirements: { 'DIV-J': 3 },
       summary: 'Pedestrian struck at crossing. Vehicle did not stop, last seen heading east on Jurong West Ave 1. Victim conveyed to NTFGH.',
       voi: { plate: 'SLK 4821 D', desc: 'White MPV, dented front left bumper' }, weapon: 'Vehicle', injuries: '1 serious (conveyed)' },
     { id: 'INC-0421', title: 'Unattended bag near MRT exit', type: 'Suspicious item', severity: 'High', status: 'Active',
@@ -53,7 +54,7 @@
     { id: 'INC-0414', title: 'Noise complaint', type: 'Nuisance', severity: 'Low', status: 'Pending',
       lat: 1.34950, lng: 103.94570, place: 'Tampines St 81', division: 'DIV-G', reported_at: 'T-20m',
       summary: 'Loud renovation outside permitted hours.' },
-    { id: 'INC-0416', title: 'Minor collision, no injuries', type: 'Traffic', severity: 'Medium', status: 'Active',
+    { id: 'INC-0416', hashtags: ['LANECLOSURE'], title: 'Minor collision, no injuries', type: 'Traffic', severity: 'Medium', status: 'Active',
       lat: 1.33190, lng: 103.86010, place: 'PIE near Toa Payoh exit', division: 'DIV-E', reported_at: 'T-17m',
       summary: 'Two cars, left lane blocked.' },
     { id: 'INC-0418', title: 'Scam victim walk-in', type: 'Scam', severity: 'Medium', status: 'Pending',

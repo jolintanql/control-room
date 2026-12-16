@@ -12,7 +12,7 @@
     { id: 'area', name: 'Area', icon: 'poly', color: '#FFB020', kind: 'rect', hint: 'Click one corner, then the opposite corner.' },
     { id: 'polygon', name: 'Polygon', icon: 'poly', color: '#A78BFA', kind: 'poly', hint: 'Click points. Enter or double-click to finish. Backspace = undo point.' },
     { id: 'arrow', name: 'Arrow', icon: 'arrow', color: '#FF4D5E', kind: 'arrow', hint: 'Click the start, then the tip.' },
-    { id: 'route', name: 'Route', icon: 'route', color: '#10B981', kind: 'line', hint: 'Click points. Enter or double-click to finish. Backspace = undo point.' },
+    { id: 'route', name: 'Line', icon: 'straightLine', color: '#10B981', kind: 'line', hint: 'Click points. Enter or double-click to finish. Backspace = undo point.' },
     { id: 'freehand', name: 'Freehand', icon: 'pen', color: '#22D3EE', kind: 'free', hint: 'Press and drag to draw. Release to finish.' },
     { id: 'pin', name: 'Pin', icon: 'pin', color: '#E5484D', kind: 'point', hint: 'Click to place a pin.' },
     { id: 'text', name: 'Text', icon: 'text', color: '#60A5FA', kind: 'point', needsLabel: true, hint: 'Click where the text goes.' },
@@ -25,8 +25,8 @@
   ];
   var SYMBOLS = [
     ['rp','RP','Reporting point','points','oval','#60A5FA'],
-    ['vaa','VAA','Vehicle Assemble Area','points','oval','#60A5FA'],
-    ['lup','LUP','Link Up point','points','oval','#60A5FA'],
+    ['vaa','VAA','Vehicle assembly area','points','oval','#60A5FA'],
+    ['lup','LUP','Link-up point','points','oval','#60A5FA'],
     ['frc','FRC','Fast response car','police','police','#60A5FA','car'],
     ['grf','GRF','Ground response force','police','police','#60A5FA'],
     ['tl','TL','Team leader','police','police','#60A5FA'],
@@ -57,9 +57,14 @@
   ];
   SYMBOLS.forEach(function(s){TOOLS.push({id:s[0],code:s[1],name:s[2],group:s[3],symbol:s[4],color:s[5],icon:s[6]||({grf:'policeman',tl:'policeman',irt:'policeman',ert:'policeman',k9:'dog',soc:'unit-helmet',gc:'policeman',apd:'policeman',pcg:'unit-boat',trs:'policeman',tp:'bike',cnu:'unit-headset',uav:'unit-drone'}[s[0]]||'policeman'),kind:'point',hint:s[4]==='oval'?'Drag on the map to draw '+s[1]+'.':'Click the map to place '+s[1]+'.'});});
   function symbol(tool){return TOOLS.filter(function(t){return t.id===tool&&t.symbol;})[0]||null;}
-  function pointBadge(){return '<svg class="point-badge-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="12,3 88,3 98,50 88,97 12,97 2,50" vector-effect="non-scaling-stroke"/></svg>';}
+  function pointBadge(){return '<svg class="point-badge-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="50" cy="50" rx="48" ry="46" vector-effect="non-scaling-stroke"/></svg>';}
   function symbolHtml(t){return (t.symbol==='oval'?pointBadge():ic(t.icon,20))+'<b class="annotation-symbol-code">'+esc(t.code)+'</b>';}
   var TOOL = {}; TOOLS.forEach(function (t) { TOOL[t.id] = t; });
+
+  var colourPresets = {
+    Red: '#ff4d5e', Amber: '#ffb020', Green: '#10b981', Blue: '#60a5fa',
+    Cyan: '#22d3ee', Purple: '#a78bfa', White: '#eaf2ff'
+  };
 
   function toolbarHtml(prefix) {
     var h = '';
@@ -68,20 +73,38 @@
       h += '<button class="iconbtn" data-tool="' + t.id + '" title="' + t.name + '" aria-label="' + t.name + '">' + ic(t.icon, 15) + '</button>';
     });
     h+='<details class="annotation-palette annotation-notes" name="annotation-palette-'+esc(prefix||'map')+'"><summary title="Notes" aria-label="Notes">'+ic('note',15)+'</summary><div class="annotation-palette-items"><button class="annotation-tool" data-tool="note">'+ic('note',16)+'<span>Note</span></button><button class="annotation-tool" data-tool="casualty">'+ic('ambulance',16)+'<span>Casualty information</span></button></div></details>';
-    h += '<button class="iconbtn" data-poi-upload title="Upload map image" aria-label="Upload map image">'+ic('image',15)+'</button><span class="sep"></span>' +
-      '<label class="iconbtn" title="Import GeoJSON">' + ic('upload', 15) + '<input type="file" accept=".geojson,.json,application/geo+json,application/json" data-geo="import" hidden></label>';
-    [['points','Points'],['police','Icons'],['agencies','Agencies']].forEach(function(g){
-      h+='<details class="annotation-palette" name="annotation-palette-'+esc(prefix||'map')+'"><summary title="'+g[1]+' markers">'+g[1]+'</summary><div class="annotation-palette-items">';
-      var groups=g[0]==='police'?[['police','Police'],['coastal','Coastal'],['scdfresources','SCDF']]:[[g[0],null]];
+    if(prefix==='s'){
+      h+='<button type="button" class="iconbtn" data-incident-upload title="Image" aria-label="Image">'+ic('image',15)+'</button><span class="sep"></span>';
+    }else{
+      h+='<label class="iconbtn" title="Import GeoJSON">'+ic('upload',15)+'<input type="file" accept=".geojson,.json,application/geo+json,application/json" data-geo="import" hidden></label>';
+    }
+    [['points','Points'],['police','Icons']].forEach(function(g){
+      h+='<details class="annotation-palette'+(g[0]==='police'?' annotation-icons':'')+'" name="annotation-palette-'+esc(prefix||'map')+'"><summary title="'+g[1]+' markers">'+g[1]+'</summary><div class="annotation-palette-items">';
+      var groups=g[0]==='police'?[['police','Police'],['coastal','Coastal'],['scdfresources','SCDF'],['agencies','Agencies']]:[[g[0],null]];
       groups.forEach(function(section){
         if(section[1])h+='<div class="annotation-group-heading">'+section[1]+'</div>';
         TOOLS.filter(function(t){return t.group===section[0];}).forEach(function(t){h+='<button class="annotation-tool" data-tool="'+t.id+'" title="'+esc(t.name)+'" aria-label="'+esc(t.name)+'" style="--symbol-color:'+t.color+'">'+(t.symbol==='oval'?'<span class="annotation-tool-oval">'+pointBadge()+'<b>'+t.code+'</b></span>':ic(t.icon,18)+'<span>'+t.code+'</span>')+'</button>';});
       });
       h+='</div></details>';
     });
-    h+='<label class="annotation-color" title="Colour for new drawings or the selected annotation">Colour <input type="color" data-annotation-color aria-label="Annotation colour" value="#10b981"></label>';
-    h+='<details class="annotation-line-menu" name="annotation-palette-'+esc(prefix||'map')+'"><summary title="Line style and thickness" aria-label="Line style and thickness"><svg width="25" height="14" viewBox="0 0 25 14" aria-hidden="true"><path d="M2 7H23" stroke="currentColor" stroke-width="2"/></svg></summary><div class="annotation-line-options"><span>Style</span>'+['solid','dotted'].map(function(style){return '<button type="button" data-line-choice="'+style+'" aria-label="'+style+' line" aria-pressed="false"><svg width="72" height="16" viewBox="0 0 72 16"><path d="M4 8H68" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"'+(style==='dotted'?' stroke-dasharray="1 7"':'')+'/></svg><span>'+ (style==='solid'?'Solid':'Dotted')+'</span></button>';}).join('')+'<span>Weight</span>'+[2,4,6,8].map(function(weight){return '<button type="button" data-line-weight="'+weight+'" aria-label="'+weight+' pixel line" aria-pressed="false"><svg width="72" height="16" viewBox="0 0 72 16"><path d="M4 8H68" stroke="currentColor" stroke-width="'+weight+'" stroke-linecap="round"/></svg><span>'+weight+' px</span></button>';}).join('')+'</div></details>';
+    if(prefix==='s')h+='<div class="annotation-tool-options" data-tool-options hidden><strong data-tool-options-name></strong>';
+    h+='<div class="annotation-colour-group" role="group" aria-label="Annotation colour">' +
+      '<span class="annotation-colour-caption">Colour</span><div class="annotation-swatches">' +
+      Object.entries(colourPresets).map(function(entry){
+        var name=entry[0], colour=entry[1];
+        return '<button type="button" class="annotation-swatch" data-annotation-colour="'+name+'" style="--swatch:'+colour+'" title="'+name+'" aria-label="'+name+'" aria-pressed="false">'+ic('check',13)+'</button>';
+      }).join('')+'<output class="annotation-colour-current" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><span></span></output></div></div>';
+    h+='<details class="annotation-line-menu" name="annotation-palette-'+esc(prefix||'map')+'"><summary title="Line style and thickness" aria-label="Line style and thickness"><svg width="25" height="14" viewBox="0 0 25 14" aria-hidden="true"><path d="M2 7H23" stroke="currentColor" stroke-width="2"/></svg><span>Line style</span></summary><div class="annotation-line-options"><span>Style</span>'+['solid','dotted'].map(function(style){return '<button type="button" data-line-choice="'+style+'" aria-label="'+style+' line" aria-pressed="false"><svg width="72" height="16" viewBox="0 0 72 16"><path d="M4 8H68" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"'+(style==='dotted'?' stroke-dasharray="1 7"':'')+'/></svg><span>'+ (style==='solid'?'Solid':'Dotted')+'</span></button>';}).join('')+'<span>Weight</span>'+[2,4,6,8].map(function(weight){return '<button type="button" data-line-weight="'+weight+'" aria-label="'+weight+' pixel line" aria-pressed="false"><svg width="72" height="16" viewBox="0 0 72 16"><path d="M4 8H68" stroke="currentColor" stroke-width="'+weight+'" stroke-linecap="round"/></svg><span>'+weight+' px</span></button>';}).join('')+'</div></details>';
+    if(prefix==='s')h+='</div>';
     return h;
+  }
+
+  function updateFinishButton(toolbar,tool,count) {
+    var button=toolbar?.querySelector('[data-finish-annotation]');
+    if(!button)return;
+    var kind=TOOL[tool]?.kind, min=kind==='poly'?3:kind==='line'?2:0;
+    button.hidden=!min;
+    button.disabled=!min||count<min;
   }
 
   var customColors=U.lsGet?U.lsGet('annotationColors',{}):{};
@@ -94,15 +117,55 @@
   }
   function wireColor(toolbar,getActive,getSelected,onChange,isEnabled){
     if(!toolbar||!toolbar.querySelector)return function(){};
-    var input=toolbar.querySelector('[data-annotation-color]');if(!input)return function(){};
+    var swatches=U.$$('[data-annotation-colour]',toolbar);
+    if(!swatches.length)return function(){};
+    var currentColour=toolbar.querySelector('.annotation-colour-current');
+    var colourDot=currentColour.querySelector('i'), colourName=currentColour.querySelector('span');
     var choices=Array.from(toolbar.querySelectorAll('[data-line-choice],[data-line-weight]'));
+    var options=toolbar.querySelector('[data-tool-options]'), lineMenu=toolbar.querySelector('.annotation-line-menu');
+    var currentTool=null, currentSelection=null;
     toolbar.addEventListener('click',function(e){var b=e.target.closest('[data-line-choice],[data-line-weight]');if(!b||b.disabled||isEnabled&&!isEnabled())return;var a=getSelected(),tool=getActive(),isWeight=b.hasAttribute('data-line-weight'),key=isWeight?'stroke_width':'line_style',v=isWeight?Number(b.dataset.lineWeight):b.dataset.lineChoice;
       if(a&&!a.protected&&a.geom.type==='LineString'){var patch={};patch[key]=v;Store.update('annotations',a.id,patch);}else if(tool){var pref=isWeight?'annotationLineWidths':'annotationLineStyles',settings=U.lsGet(pref,{});settings[tool]=v;U.lsSet(pref,settings);}onChange();sync();
     });
     function sync(){if(isEnabled&&!isEnabled())return;var a=getSelected(),tool=getActive(),allowed=a?!a.protected&&a.geom.type==='LineString':!!tool&&['line','free','arrow'].indexOf((TOOL[tool]||{}).kind)>=0;
+      if(options){
+        var selectedTool=a?a.tool:tool, annotationId=a?a.id:null;
+        var definition=TOOL[selectedTool];
+        options.hidden=!definition||!!a&&a.protected||definition.kind==='eraser'||definition.kind==='measure';
+        options.querySelector('[data-tool-options-name]').textContent=definition?(a&&a.label||definition.name):'';
+        lineMenu.hidden=!allowed;
+        if(!allowed||selectedTool!==currentTool||annotationId!==currentSelection)lineMenu.open=false;
+        currentTool=selectedTool;
+        currentSelection=annotationId;
+      }
       choices.forEach(function(b){b.disabled=!allowed;var isWeight=b.hasAttribute('data-line-weight'),v=isWeight?Number(b.dataset.lineWeight):b.dataset.lineChoice,current=isWeight?(a?Number(a.stroke_width)||4:lineWidthFor(tool)):(a?savedLineStyle(a):lineStyleFor(tool));b.setAttribute('aria-pressed',String(v===current));});
-      input.disabled=!a&&!tool;input.value=a?(a.color||colorFor(a.tool)):colorFor(tool||'route');}
-    toolbar.addEventListener('input',function(e){if(isEnabled&&!isEnabled())return;if(e.target!==input||!/^#[0-9a-f]{6}$/i.test(input.value))return;var a=getSelected(),tool=getActive();if(a){if(a.protected){UI.toast('Protected reference colours cannot be changed.');sync();return;}Store.update('annotations',a.id,{color:input.value});}else if(tool){customColors[tool]=input.value;U.lsSet('annotationColors',customColors);}onChange();U.emit('annotation-color');});
+      var colour=a?(a.color||colorFor(a.tool)):tool?colorFor(tool):null;
+      var selectedName=Object.keys(colourPresets).find(function(name){
+        return colourPresets[name]===String(colour).toLowerCase();
+      });
+      swatches.forEach(function(swatch){
+        swatch.disabled=(!a&&!tool)||!!a&&a.protected;
+        swatch.setAttribute('aria-pressed',String(swatch.dataset.annotationColour===selectedName));
+      });
+      colourDot.hidden=!colour||!!selectedName;
+      colourDot.style.backgroundColor=colour||'';
+      colourName.textContent=colour?(selectedName||'Current colour'):'';
+    }
+    toolbar.addEventListener('click',function(e){
+      if(isEnabled&&!isEnabled())return;
+      var swatch=e.target.closest('[data-annotation-colour]');
+      if(!swatch||swatch.disabled)return;
+      var colour=colourPresets[swatch.dataset.annotationColour];
+      var annotation=getSelected(),tool=getActive();
+      if(annotation&&!annotation.protected){
+        Store.update('annotations',annotation.id,{color:colour});
+      }else if(!annotation&&tool){
+        customColors[tool]=colour;
+        U.lsSet('annotationColors',customColors);
+      }
+      onChange();
+      U.emit('annotation-color');
+    });
     U.on('annotation-color',sync);sync();return sync;
   }
 
@@ -140,7 +203,27 @@
     if (g.type === 'Polygon') return Array.isArray(g.coordinates) && g.coordinates.length > 0 && g.coordinates.every(function (ring) { return Array.isArray(ring) && ring.length >= 4 && ring.every(validCoord) && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]; });
     return false;
   }
-  function pointOptions(a) { var t = TOOL[a.tool] || TOOL.pin; return { kind: 'anno', tool: a.tool, id:a.id, size: a.size, width:a.width, height:a.height, label: a.label || t.name, color: a.color || t.color, protected: !!a.protected, lat: a.geom.coordinates[1], lng: a.geom.coordinates[0], side: 'right' }; }
+  function annotationLabel(a) {
+    if(a.tool!=='pin'||!a.incident_id||a.protected||a.form_field)return a.label||(TOOL[a.tool]||TOOL.pin).name;
+    var sighting=a.sighting_details||{};
+    var notes=String(sighting.notes||'').trim().replace(/\s+/g,' ');
+    var summary=[sighting.time,sighting.source,notes.length>64?notes.slice(0,63)+'…':notes].filter(Boolean).join(' · ');
+    if(summary)return summary;
+    return /^Pin(?: \d{2}:\d{2})?$/i.test(a.label||'')?'':a.label||'';
+  }
+  function pointOptions(a) {
+    var t = TOOL[a.tool] || TOOL.pin;
+    var compact = a.tool==='pin' && !!a.incident_id && !a.protected && !a.form_field;
+    var details = a.sighting_details || {};
+    var label = annotationLabel(a);
+    if (compact) {
+      var note = String(details.notes || '').trim().replace(/\s+/g, ' ');
+      if (note) label = note.length > 64 ? note.slice(0, 63) + '…' : note;
+    }
+    return {kind:'anno', tool:a.tool, id:a.id, size:a.size, width:a.width, height:a.height,
+      label:label, compactSighting:compact, color:a.color||t.color, protected:!!a.protected,
+      lat:a.geom.coordinates[1], lng:a.geom.coordinates[0], side:'right'};
+  }
   function resizable(a) { return !!a && !a.protected && a.geom && a.geom.type==='Point' && ['cordon','text','note'].indexOf(a.tool)===-1; }
   var pointEditor=null;
   function resizePoint(a,map,engine) {
@@ -226,12 +309,12 @@
   }
 
   // ---------- render one annotation into a layer group ----------
-  function renderAnno(a, group, onClick) {
+  function renderAnno(a, group, onClick, readOnly) {
     var t = TOOL[a.tool] || TOOL.pin, col = a.color || t.color, layers = [];
     var g = a.geom || {};
     if (!validGeometry(g)) return [];
     var dash = a.protected ? '6 5' : null;
-    var tipTxt = '<b>' + esc(a.label || t.name) + '</b><br><span class="muted">' + esc(t.name) + (a.protected ? ' · PROTECTED REFERENCE' : '') + (a.author ? ' · ' + esc(a.author) : '') + (resizable(a)?' · Double-click to move or resize':'') + '</span>';
+    var tipTxt = '<b>' + esc(annotationLabel(a) || 'Sighting') + '</b><br><span class="muted">' + esc(t.name) + (a.protected ? ' · PROTECTED REFERENCE' : '') + (a.author ? ' · ' + esc(a.author) : '') + (resizable(a)?' · Double-click to move or resize':'') + '</span>';
     if (a.tool === 'cordon' && g.type === 'Point') {
       layers.push(L.circle(ll(g.coordinates), { radius: a.radius || 50, color: col, weight: 2.5, dashArray: '8 6', fillOpacity: 0.12 }));
     } else if (g.type === 'Polygon') {
@@ -245,17 +328,18 @@
         layers.push(L.polygon([pts[pts.length - 1], w[0], w[1]], { color: col, weight: 2, fillOpacity: 1 }));
       }
     } else if (g.type === 'Point') {
-      layers.push(L.marker(ll(g.coordinates), { icon: Pins.leafletIcon(pointOptions(a)), keyboard: false }));
+      layers.push(L.marker(ll(g.coordinates), { icon: Pins.leafletIcon(pointOptions(a)), keyboard: !!onClick && a.tool==='pin', title: a.tool==='pin' ? (annotationLabel(a)||'Sighting') : '' }));
     }
     layers.forEach(function (l) {
-      l.bindTooltip(tipTxt, { className: 'tip', sticky: false, direction: 'top', offset: [0, -14] });
+      if(g.type==='Polygon'&&a.polygon_caption)l.bindTooltip(esc(a.label),{permanent:true,direction:'center'});
+      else l.bindTooltip(tipTxt, { className: 'tip', sticky: false, direction: 'top', offset: [0, -14] });
       var clickTimer;
       l.on('click',function(e){
         L.DomEvent.stop(e);if(!onClick)return;
-        if(resizable(a)){clearTimeout(clickTimer);clickTimer=setTimeout(function(){onClick(a,e);},500);}
+        if(!readOnly&&resizable(a)){clearTimeout(clickTimer);clickTimer=setTimeout(function(){onClick(a,e);},500);}
         else onClick(a,e);
       });
-      if(resizable(a))l.on('dblclick',function(e){L.DomEvent.stop(e);clearTimeout(clickTimer);resizePoint(a,l._map,'leaflet');});
+      if(!readOnly&&resizable(a))l.on('dblclick',function(e){L.DomEvent.stop(e);clearTimeout(clickTimer);resizePoint(a,l._map,'leaflet');});
       l.on('remove',function(){clearTimeout(clickTimer);});
       group.addLayer(l);
     });
@@ -312,18 +396,57 @@
       if (tool === 'cordon' && validCoord(p.center) && isFinite(+p.radius_m) && +p.radius_m > 0) { row.geom = { type: 'Point', coordinates: p.center }; row.radius = +p.radius_m; }
       else if (tool === 'cordon') { row.tool = 'polygon'; row.geom = g; }
       else row.geom = g;
-      Store.insert('annotations', row);if(window.MapView)MapView.setLayer('markings',true); existing[id] = row; added++;
+      Store.insert('annotations', row);if(window.MapView)MapView.setLayer('markings',true);
+      if(opts.onSave)opts.onSave(row);
+      if(row.geom.type==='Polygon')labelPolygon(map,'leaflet',row); existing[id] = row; added++;
     });
     return { added: added, renamed: renamed, skipped: skipped };
   }
 
   // A geographic editor, placed by the map engine rather than a dialog.
+  function polygonCenter(g){
+    var ring=g.coordinates[0],ys=ring.map(function(p){return p[1];});
+    var y=(Math.min.apply(null,ys)+Math.max.apply(null,ys))/2,x=[];
+    for(var i=1;i<ring.length;i++){
+      var a=ring[i-1],b=ring[i];
+      if((a[1]>y)!==(b[1]>y))x.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]));
+    }
+    x.sort(function(a,b){return a-b;});
+    var center=ring[0],width=0;
+    for(var j=1;j<x.length;j+=2){
+      if(x[j]-x[j-1]>width){width=x[j]-x[j-1];center=[x[j-1]+width/2,y];}
+    }
+    return center;
+  }
+  function labelPolygon(map,engine,row){
+    requestAnimationFrame(function(){inlineLabel(map,engine,polygonCenter(row.geom),{placeholder:'Polygon label',onSave:function(value){
+      if(Store.get('annotations',row.id))Store.update('annotations',row.id,{label:value,polygon_caption:true});
+    }});});
+  }
+  function polygonMarker(map,row){
+    var el=document.createElement('span');el.textContent=row.label;
+    el.style.cssText='color:white;font-weight:700;text-shadow:0 1px 4px black,0 0 3px black;pointer-events:none';
+    return new maplibregl.Marker({element:el,anchor:'center'}).setLngLat(polygonCenter(row.geom)).addTo(map);
+  }
+  function labelIncidentLocation(map,engine,row,onClose){
+    if(row.protected || row.form_field || row.geom?.type!=='Point')return null;
+    return inlineLabel(map,engine,row.geom.coordinates,{
+      placeholder:'Label',
+      above:true,
+      value:row.label===TOOL.hazard.name?'':row.label,
+      onSave:function(value){
+        var current=Store.get('annotations',row.id);
+        if(current&&!current.protected&&current.label!==value)Store.update('annotations',row.id,{label:value.slice(0,200)});
+      },
+      onClose:onClose
+    });
+  }
   function inlineLabel(map,engine,coordinates,opts){
     var wrap=document.createElement('div');wrap.className='map-inline-label';
-    wrap.innerHTML='<textarea rows="2" aria-label="Annotation text" placeholder="Type on the map…"></textarea><small>Enter to save · Shift+Enter new line · Esc cancel</small>';
-    var input=wrap.querySelector('textarea'),marker,done=false;input.value=opts.value||'';
-    if(engine==='gl')marker=new maplibregl.Marker({element:wrap,anchor:'top-left',offset:[8,8]}).setLngLat(coordinates).addTo(map);
-    else{L.DomEvent.disableClickPropagation(wrap);L.DomEvent.disableScrollPropagation(wrap);marker=L.marker([coordinates[1],coordinates[0]],{icon:L.divIcon({className:'map-inline-label-holder',html:wrap,iconSize:[240,100],iconAnchor:[-8,-8]}),interactive:true,keyboard:false}).addTo(map);}
+    wrap.innerHTML='<textarea rows="1" aria-label="Annotation text"></textarea>';
+    var input=wrap.querySelector('textarea'),marker,done=false;input.value=opts.value||'';input.placeholder=opts.placeholder||'';
+    if(engine==='gl')marker=new maplibregl.Marker({element:wrap,anchor:opts.above?'bottom':'top-left',offset:opts.above?[0,-18]:[8,8]}).setLngLat(coordinates).addTo(map);
+    else{L.DomEvent.disableClickPropagation(wrap);L.DomEvent.disableScrollPropagation(wrap);marker=L.marker([coordinates[1],coordinates[0]],{icon:L.divIcon({className:'map-inline-label-holder',html:wrap,iconSize:[220,36],iconAnchor:opts.above?[110,54]:[-8,-8]}),interactive:true,keyboard:false}).addTo(map);}
     ['click','dblclick','mousedown','pointerdown','wheel'].forEach(function(name){wrap.addEventListener(name,function(e){e.stopPropagation();});});
     function close(save){if(done)return;done=true;var value=input.value.trim();marker.remove();if(save&&value&&opts.onSave)opts.onSave(value);if(opts.onClose)opts.onClose();}
     input.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close(false);}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();close(true);}});
@@ -397,12 +520,20 @@
       if (!visible) return;
       Store.all('annotations').forEach(function (a) {
         if (!accepts(a, typeof opts.incidentId==='function'?opts.incidentId():opts.incidentId) || opts.filter && !opts.filter(a)) return;
-        var drawn=renderAnno(a, group, function (an) {
-          if(!enabled())return;cancel(false);selectedId=an.id;syncColor();setHint(an.protected?'Protected reference shape.':'Selected annotation. Backspace deletes; Escape deselects.');render();
-        });
+        var drawn=renderAnno(a, group, selectAnnotation);
         if(a.id===selectedId)drawn.forEach(function(l){if(l.setStyle)l.setStyle({weight:6});});
       });
       settleLabels();
+    }
+    function selectAnnotation(annotation) {
+      if(!enabled()||(active&&!(active==='pin'&&annotation.tool==='pin')))return;
+      cancel(false);
+      selectedId=annotation.id;
+      syncColor();
+      setHint(annotation.protected?'Protected reference shape.':'Selected annotation. Backspace deletes; Escape deselects.');
+      if(opts.onSelection)opts.onSelection(annotation);
+      render();
+      if(annotation.tool==='hazard')editor=labelIncidentLocation(map,'leaflet',annotation,function(){editor=null;});
     }
     function erase(a) {
       if (a.protected) { UI.toast('That is a protected reference shape. It cannot be erased.'); return; }
@@ -423,7 +554,8 @@
     function select(id) {
       if (active === id) id = null;
       selectedId=null;cancel(true);
-      active = id;syncColor();
+      if(opts.onSelection)opts.onSelection(null);
+      active = id;syncColor();updateFinishButton(toolbar,active,0);
       updButtons();
       map.getContainer().style.cursor = id ? (id === 'eraser' ? 'not-allowed' : 'crosshair') : '';
       if (id === 'freehand'||isDragPoint(id)) map.dragging.disable(); else map.dragging.enable();
@@ -434,14 +566,17 @@
       ovalDrag.cancel();
       if(editor){var old=editor;editor=null;old.close();}
       pts = []; freeDrawing = false; preview.clearLayers();
+      updateFinishButton(toolbar,keepTool?active:null,0);
       if (!keepTool) {
         measureGroup.clearLayers();
+        selectedId = null; if(opts.onSelection)opts.onSelection(null);
         active = null; syncColor();updButtons(); map.getContainer().style.cursor = ''; map.dragging.enable(); map.doubleClickZoom.enable(); setHint('');
       }
     }
 
     var syncColor=wireColor(toolbar,function(){return enabled()?active:null;},function(){return enabled()&&selectedId?Store.get('annotations',selectedId):null;},function(){render();drawPreview();},enabled);
     function drawPreview() {
+      updateFinishButton(toolbar,active,pts.length);
       preview.clearLayers();
       if (!active) return;
       var t = TOOL[active], col = colorFor(active), all = pts.slice();
@@ -456,6 +591,9 @@
       } else if (t.kind === 'poly' && all.length) {
         preview.addLayer(all.length > 2 ? L.polygon(all, L.extend({ fillOpacity: 0.08 }, o)) : L.polyline(all, o));
       } else if ((t.kind === 'line' || t.kind === 'arrow' || t.kind === 'free') && all.length) {
+        o.weight = lineWidthFor(active);
+        o.dashArray = lineStyleFor(active)==='dotted'?'1 8':null;
+        o.lineCap = 'round';
         preview.addLayer(L.polyline(all, o));
         if (t.kind === 'arrow' && all.length === 2) { var w = arrowHead(all[0], all[1]); preview.addLayer(L.polyline([w[0], all[1], w[1]], o)); }
       } else if (t.kind === 'measure' && all.length) {
@@ -480,6 +618,12 @@
       row.scope=row.incident_id?'sit':'map';
       if (!validGeometry(row.geom)) return;
       Store.insert('annotations', row);if(window.MapView)MapView.setLayer('markings',true);
+      if(opts.onSave)opts.onSave(row);
+      if(row.geom.type==='Polygon')labelPolygon(map,'leaflet',row);
+      if(row.tool==='hazard'){
+        cancel(false);
+        editor=labelIncidentLocation(map,'leaflet',row,function(){editor=null;});
+      }
     }
 
     function finish() {
@@ -510,14 +654,20 @@
       if (t.kind === 'point') {
         if(isDragPoint(active))return;
         var tool = active;
+        if(tool==='casualty'&&opts.incidentId&&window.CasualtyTemplate){
+          var incidentId=typeof opts.incidentId==='function'?opts.incidentId():opts.incidentId;
+          cancel(false);CasualtyTemplate.open(incidentId,gj(p),null,opts.onSave);return;
+        }
         if (t.needsLabel) {
           if(editor)editor.save();var caseId=typeof opts.incidentId==='function'?opts.incidentId():opts.incidentId;
+          setHint('');
           editor=inlineLabel(map,'leaflet',gj(p),{onSave:function(v){save({tool:tool,geom:{type:'Point',coordinates:gj(p)},label:v,incident_id:caseId||null});cancel(false);},onClose:function(){editor=null;}});
         } else {
           save({ tool: tool, geom: { type: 'Point', coordinates: gj(p) }, label: t.code || t.name + ' ' + U.hhmm(Date.now()) });
         }
         return;
       }
+      if(t.kind==='poly'&&pts.length>=3&&map.latLngToContainerPoint(p).distanceTo(map.latLngToContainerPoint(pts[0]))<=10){finish();return;}
       pts.push(p);
       if (t.kind === 'circle' && pts.length === 2) {
         save({ tool: active, geom: { type: 'Point', coordinates: gj(pts[0]) }, radius: Math.round(map.distance(pts[0], pts[1])), label: 'Cordon' });
@@ -566,14 +716,15 @@
       if (e.target && (e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
       if (!map.getContainer().offsetParent) return; // map not visible
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); selectedId=null;cancel(false);render(); return true; }
-      if (e.key === 'Backspace') { e.preventDefault();if(selectedId){var a=Store.get('annotations',selectedId);if(a)erase(a);selectedId=null;render();return true;} if (pts.length) { pts.pop(); drawPreview(); } return true; }
-      if (e.key === 'Enter') { e.preventDefault(); finish(); return true; }
+      if (e.key === 'Backspace') { e.preventDefault();if(selectedId){var a=Store.get('annotations',selectedId);if(a)erase(a);cancel(false);render();return true;} if (pts.length) { pts.pop(); drawPreview(); } return true; }
+      if (e.key === 'Enter'&&!e.target.closest('button')) { e.preventDefault(); finish(); return true; }
     }
     document.addEventListener('keydown', onKey, true);
 
     if (toolbar) {
       toolbar.addEventListener('click', function (e) {
         if (!enabled()) return;
+        if(e.target.closest('[data-finish-annotation]')){finish();select(active);return;}
         var b = e.target.closest('[data-tool]');
         if (b) { select(b.getAttribute('data-tool')); return; }
         var g = e.target.closest('[data-geo="export"]');
@@ -601,9 +752,12 @@
       });
     }
 
-    U.on('store:annotations', render);
+    U.on('store:annotations', function () {
+      if (selectedId && !Store.get('annotations', selectedId)) cancel(false);
+      render();
+    });
     render();
-    return { render: render, select: select, cancel: cancel, setVisible: setVisible, active: function () { return active; } };
+    return { render: render, select: select, cancel: cancel, setVisible: setVisible, selectAnnotation: selectAnnotation, selected: function () { return selectedId; }, active: function () { return active; } };
   }
 
   function clearAnnotations(incidentId){
@@ -629,5 +783,5 @@
     document.addEventListener('focusin',function(e){show(control(e.target));});document.addEventListener('focusout',hide);document.addEventListener('pointerdown',hide);document.addEventListener('keydown',function(e){if(e.key==='Escape')hide();});window.addEventListener('resize',hide);document.addEventListener('scroll',hide,true);
   })();
 
-  window.Draw = { clearAnnotations:clearAnnotations, lineWidthFor:lineWidthFor, lineStyleFor:lineStyleFor, styledLines:styledLines, dragOval:dragOval, isDragPoint:isDragPoint, pointEditing:function(){return !!pointEditor;}, resizable:resizable, resizePoint:resizePoint, colorFor:colorFor, wireColor:wireColor, symbol:symbol, symbolHtml:symbolHtml, validGeometry: validGeometry, pointOptions: pointOptions, accepts: accepts, TOOLS: TOOLS, toolbarHtml: toolbarHtml, attach: attach, inlineLabel:inlineLabel, toGeoJSON: toGeoJSON, renderGeoJSON: renderGeoJSON, fromGeoJSON: fromGeoJSON };
+  window.Draw = { colourPresets: Object.freeze(colourPresets), labelIncidentLocation:labelIncidentLocation, labelPolygon:labelPolygon, polygonMarker:polygonMarker, annotationLabel:annotationLabel, renderAnno:renderAnno, clearAnnotations:clearAnnotations, lineWidthFor:lineWidthFor, lineStyleFor:lineStyleFor, styledLines:styledLines, dragOval:dragOval, isDragPoint:isDragPoint, pointEditing:function(){return !!pointEditor;}, resizable:resizable, resizePoint:resizePoint, colorFor:colorFor, wireColor:wireColor, updateFinishButton:updateFinishButton, symbol:symbol, symbolHtml:symbolHtml, validGeometry: validGeometry, pointOptions: pointOptions, accepts: accepts, TOOLS: TOOLS, toolbarHtml: toolbarHtml, attach: attach, inlineLabel:inlineLabel, toGeoJSON: toGeoJSON, renderGeoJSON: renderGeoJSON, fromGeoJSON: fromGeoJSON };
 })();

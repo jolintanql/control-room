@@ -100,7 +100,7 @@
   // ---------- tiles for the CASE FILE ----------
   function bodyTiles(incId) {
     var list = bodycamsFor(incId);
-    if (!list.length) return '<div class="empty">' + ic('video', 18) + '<br>No body cameras on this case.<br><span class="muted">Other cases\' cameras are not shown here.</span></div>';
+    if (!list.length) return '<p class="muted">No body cameras found.</p>';
     return '<button class="btn sm" style="margin-bottom:8px" data-bwc-wall="' + esc(incId) + '">' + ic('video', 13) + ' Open camera wall (' + list.length + ')</button>' +
       list.map(function (b) {
         var u = Store.get('units', b.unit_id) || {};
@@ -112,7 +112,7 @@
   }
   function roadTiles(incId) {
     var list = roadcamsFor(incId);
-    if (!list.length) return '<div class="empty">' + ic('cctv', 18) + '<br>No road cameras linked to this case.</div>';
+    if (!list.length) return '<p class="muted">No road cameras found.</p>';
     var inc = Store.get('incidents', incId);
     return (inc && inc.voi ? '<div class="note-box" style="margin-bottom:8px">' + ic('car', 14) + ' Watching for <b>' + esc(inc.voi.plate) + '</b> — ' + esc(inc.voi.desc) + '</div>' : '') +
       list.map(function (c) {
@@ -126,7 +126,7 @@
   // ---------- body cam viewer ----------
   function bodyViewerHtml(vid, incId) {
     var list = bodycamsFor(incId);
-    if (!list.length) return '<div class="empty">No body cameras on this case.</div>';
+    if (!list.length) return '<p class="muted">No body cameras found.</p>';
     var first = list[0];
     return '<div class="viewer" data-viewer="' + vid + '">' +
       '<div class="viewer-main" data-bigbox>' + feedHtml('body', first) + '</div>' +
@@ -228,7 +228,7 @@
         '<div class="sub-h">Recorded possible sightings</div><div data-hits></div>' +
         '<div class="sim-note" style="margin-top:8px">Plate reads require manual verification.</div>'
     });
-    startFeeds(d.body);U.$$('video',d.body).forEach(function(v){v.controls=true;});d.body.insertAdjacentHTML('beforeend',cameraDetails(cam));
+    startFeeds(d.body);U.$$('video',d.body).forEach(function(v){v.controls=true;});d.body.insertAdjacentHTML('beforeend',cameraDetails(cam, true));
     function hits() {
       var st = trafficState(cam);
       showVoi(cam);
@@ -256,7 +256,7 @@
     return popup;
   }
 
-  function cameraDetails(rec){return '<details class="camera-context-details"><summary>Camera details</summary><dl class="kv"><dt>Camera</dt><dd>'+esc(rec.id)+'</dd><dt>Status</dt><dd>'+esc(rec.status||'Not reported')+'</dd><dt>Location</dt><dd>'+esc(rec.name||rec.road||rec.officer||'')+(Number.isFinite(rec.lat)&&Number.isFinite(rec.lng)?' · '+rec.lat.toFixed(5)+', '+rec.lng.toFixed(5):'')+'</dd></dl></details>';}
+  function cameraDetails(rec, fixed){var coverage=fixed?'<dt>Coverage</dt><dd>'+esc(CameraCoverage.details(rec))+'</dd>':'';return '<details class="camera-context-details"><summary>Camera details</summary><dl class="kv"><dt>Camera</dt><dd>'+esc(rec.id)+'</dd><dt>Status</dt><dd>'+esc(rec.status||'Not reported')+'</dd><dt>Location</dt><dd>'+esc(rec.name||rec.road||rec.officer||'')+(Number.isFinite(rec.lat)&&Number.isFinite(rec.lng)?' · '+rec.lat.toFixed(5)+', '+rec.lng.toFixed(5):'')+'</dd>'+coverage+'</dl></details>';}
   var preview=null;
   function openPreview(kind,incId,camId,map,markerOffset){
     var rec=Store.get(kind==='body'?'bodycams':'traffic_cameras',camId);if(!rec)return;
@@ -266,9 +266,9 @@
     var image=kind==='road'?Store.where('poi_images',function(img){return img.camera_id===rec.id;}).sort(function(a,b){return b.taken_at_ms-a.taken_at_ms;})[0]:null;
     var details=image?'<div class="camera-sighting-details"><b>'+esc(U.hhmm(image.taken_at_ms))+' SGT · '+esc(image.clarity)+' clarity</b><p>'+esc(image.description||image.caption)+'</p></div>':'';
     var origin=document.activeElement,box=U.el('section','camera-preview');box.setAttribute('role','region');box.setAttribute('aria-label','Camera footage preview');
-    box.innerHTML='<header class="camera-preview-head"><b>'+esc(rec.id)+' · '+esc(kind==='body'?rec.officer:String(rec.name||'').indexOf(rec.id+' · ')===0?rec.name.slice(rec.id.length+3):rec.name)+'</b><button class="iconbtn" data-preview-close aria-label="Close footage preview">'+ic('x',15)+'</button></header><div class="camera-preview-footage" title="Double-click footage to expand">'+feedHtml(kind,rec)+'</div>'+details+cameraDetails(rec)+'<footer>'+(rec.stream_url||rec.live_url?'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(rec.stream_url||rec.live_url)+'">Livestream</a>':'')+(rec.clip?'<button class="btn sm" data-preview-playback>Playback</button>':'')+(rec.still||image&&image.src?'<a class="btn sm" download href="'+esc(rec.still||image.src)+'">Extract</a>':'')+'<span class="spacer"></span><button class="btn sm primary" data-preview-expand>'+ic('expand',14)+' Expand footage & details</button></footer>';
+    box.innerHTML='<header class="camera-preview-head"><b>'+esc(rec.id)+' · '+esc(kind==='body'?rec.officer:String(rec.name||'').indexOf(rec.id+' · ')===0?rec.name.slice(rec.id.length+3):rec.name)+'</b><button class="iconbtn" data-preview-close aria-label="Close footage preview">'+ic('x',15)+'</button></header><div class="camera-preview-footage" title="Double-click footage to expand">'+feedHtml(kind,rec)+'</div>'+details+cameraDetails(rec, kind==='road')+'<footer>'+(rec.stream_url||rec.live_url?'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(rec.stream_url||rec.live_url)+'">Livestream</a>':'')+(rec.clip?'<button class="btn sm" data-preview-playback>Playback</button>':'')+(rec.still||image&&image.src?'<a class="btn sm" download href="'+esc(rec.still||image.src)+'">Extract</a>':'')+'<span class="spacer"></span><button class="btn sm primary" data-preview-expand>'+ic('expand',14)+' Expand footage & details</button></footer>';
     var popup=null,observer=null,closed=false;
-    var api={anchored:anchored,close:function(){
+    var api={anchored:anchored,getElement:function(){return box;},close:function(){
       if(closed)return;closed=true;
       if(observer)observer.disconnect();
       U.$$('video',box).forEach(function(v){v.pause();});

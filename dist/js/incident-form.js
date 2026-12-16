@@ -3,7 +3,7 @@
  'use strict';
  var ID='INC-0423',esc=U.esc,locationFields=['location','rp','vaa','lup'];
  var groups=[
-  {id:'case',label:'Case',fields:[['nature','Nature of case','text',true],['severity','Severity','severity'],['location','Location','text',true],['time','Time (SGT)','datetime-local'],['message','Text of message','textarea']]},
+  {id:'case',label:'Case',fields:[['number','Incident number','text'],['nature','Nature of case','incidentType',true],['severity','Severity','severity'],['location','Location','text',true],['time','Time (SGT)','datetime-local'],['message','Text of message','textarea']]},
   {id:'people',label:'People',fields:[['suspect1','Suspect 1 description','textarea'],['suspect2','Suspect 2 description','textarea'],['commander','Ground commander','commander'],['talkgroup','Talk group','text'],['casualties','Casualty information','textarea'],['p0','P0','number'],['p1','P1','number'],['p2','P2','number'],['p3','P3','number']]},
   {id:'resources',label:'Resources',fields:[['rp','Reporting point (RP)','text'],['vaa','Vehicle assembly area (VAA)','text'],['lup','Link-up point (LUP)','text'],['opsplan','Ops Plan activated','opsplan'],['deployed','Deployed resources','textarea']]}
  ];
@@ -15,28 +15,36 @@
   if(current&&names.indexOf(current)<0)names.unshift(current);
   return '<option value="">Select ground commander</option>'+names.map(function(name){return '<option value="'+esc(name)+'"'+(name===current?' selected':'')+'>'+esc(name)+'</option>';}).join('');
  }
+ function incidentTypeOptions(current){
+  var types=new Set(Store.all('incidents').map(function(incident){return incident.type;}).filter(Boolean));
+  if(current)types.add(current);
+  return '<option value="">Select incident type</option>'+Array.from(types).sort(function(a,b){return a.localeCompare(b);}).map(function(type){
+   return '<option value="'+esc(type)+'"'+(type===current?' selected':'')+'>'+esc(type)+'</option>';
+  }).join('');
+ }
  function field(f,d){
   var name=f[0],type=f[2],v=value(d,name),a=' name="'+name+'" id="incident-form-'+name+'"'+(f[3]?' required':'');
   var control;
   if(type==='textarea')control='<textarea'+a+' rows="3">'+esc(v)+'</textarea>';
+  else if(type==='incidentType')control='<select'+a+'>'+incidentTypeOptions(v)+'</select>';
   else if(type==='commander')control='<select'+a+'>'+commanderOptions(v)+'</select>';
   else if(type==='severity'||type==='opsplan'){
    var values=type==='severity'?['','Critical','High','Medium','Low']:['','Yes','No'];
    control='<select'+a+'>'+values.map(function(o){return '<option value="'+o+'"'+(o===v?' selected':'')+'>'+(o||'Select')+'</option>';}).join('')+'</select>';
-  }else control='<input'+a+' type="'+type+'" value="'+esc(v)+'"'+(type==='number'?' min="0" step="1" inputmode="numeric"':'')+'>';
+  }else control='<input'+a+' type="'+type+'" value="'+esc(v)+'"'+(type==='number'?' min="0" step="1" inputmode="numeric"':name==='number'?' placeholder="INC_" maxlength="40"':'')+'>';
   if(locationFields.indexOf(name)>=0)control+='<span class="form-location-actions"><button type="button" class="btn sm" data-find-location="'+name+'">Find address</button></span><span class="form-location-result" data-location-result="'+name+'" aria-live="polite"></span>';
   return '<label class="incident-form-field '+(name==='message'||name==='casualties'||name==='deployed'?'full':type==='number'?'count':'')+'" for="incident-form-'+name+'"><span>'+esc(f[1])+(f[3]?' <small>Required</small>':'')+'</span>'+control+'</label>';
  }
  function sidePanel(inc){
   var d=inc.report_form;
-  var filled=!!d&&Object.keys(d).some(function(k){return k!=='positions'&&String(d[k]==null?'':d[k]).trim()!=='';});
-  var head='<div class="report-head officer-report-head"><span class="rh-t">'+esc(inc.id)+' · Situation report</span><span class="sp"></span>'+(filled||inc.poi_upload?'<span class="officer-report-actions"><button type="button" class="btn sm" data-reset-incident-form>Reset data</button>'+(filled?'<button class="btn sm" data-edit-incident-form>Edit details</button>':'')+'</span>':'')+'</div>';
+  var filled=!Store.isIncidentDraft(inc);
+  var head='<div class="report-head officer-report-head"><span class="rh-t">'+esc(Store.incidentLabel(inc))+' · Situation report</span><span class="sp"></span>'+(filled||inc.poi_upload?'<span class="officer-report-actions"><button type="button" class="btn sm" data-reset-incident-form>Reset data</button>'+(filled?'<button class="btn sm" data-edit-incident-form>Edit details</button>':'')+'</span>':'')+'</div>';
   if(!filled)return head+(inc.poi_upload?'<img class="officer-poi-photo" src="'+esc(inc.poi_upload)+'" alt="Uploaded POI">':'')+'<div class="incident-form-empty" data-incident-empty><p>Start with the case details and location.</p><button type="button" class="btn primary" data-edit-incident-form>Add incident details</button></div>';
   function detail(key,label,full){var v=value(d,key);return v.trim()?'<div'+(full?' class="full"':'')+'><dt>'+esc(label)+'</dt><dd>'+esc(v)+'</dd></div>':'';}
   function chip(v,label,warn){return '<span class="kchip'+(warn?' warn':'')+'"><b>'+esc(String(v))+'</b>'+esc(label||'')+'</span>';}
   var units=Store.where('units',function(u){return u.incident_id===inc.id;}),calls=Store.where('calls',function(c){return c.incident_id===inc.id;});
   var title=value(d,'nature')||inc.title||inc.id,severity=value(d,'severity')||inc.severity;
-  var h=head+'<div class="pop-row" style="margin-top:0">'+UI.sevBadge(severity)+'<span class="badge outline">'+esc(inc.id)+'</span></div><h1>'+esc(title)+'</h1>';
+  var h=head+'<div class="pop-row" style="margin-top:0">'+(severity?UI.sevBadge(severity):'')+'<span class="badge outline">'+esc(Store.incidentLabel(inc))+'</span></div><h1>'+esc(title)+'</h1>';
   var context=[value(d,'location'),value(d,'time')?value(d,'time').replace('T',' · ')+' SGT':''].filter(Boolean);
   h+='<div class="muted officer-report-context">'+context.map(esc).join(' · ')+'</div>';
   var facts=chip(units.length,'units')+chip(calls.length,'calls');
@@ -56,18 +64,20 @@
   copy.positions={};locationFields.forEach(function(key){var p=d.positions&&d.positions[key];if(copy[key]&&window.FormLocations&&FormLocations.valid(p)&&p.query===copy[key])copy.positions[key]={lat:p.lat,lng:p.lng,query:p.query,address:p.address||copy[key]};});
   var point=copy.positions.location;
   var patch={report_form:copy,title:copy.nature,type:copy.nature,place:copy.location,summary:copy.message,description:copy.message,has_ops_plan:copy.opsplan==='Yes',injuries:copy.casualties||null,report_form_saved_at:new Date().toISOString()};
-  if(copy.severity)patch.severity=copy.severity;
-  if(copy.time)patch.reported_at=copy.time+':00+08:00';
+  patch.severity=copy.severity;
+  patch.reported_at=copy.time?copy.time+':00+08:00':null;
+  if(!copy.time)patch.reported_at_ms=null;
   patch.casualty_count=['p0','p1','p2','p3'].reduce(function(n,k){return n+(Number(copy[k])||0);},0);
-  if(point){patch.lat=point.lat;patch.lng=point.lng;}
+  if(!copy.nature||!point)return null;
+  patch.lat=point.lat;patch.lng=point.lng;
   ['rp','vaa','lup'].forEach(function(key){var markerId='FORM-'+id+'-'+key.toUpperCase(),existing=Store.get('annotations',markerId),p=copy.positions[key];if(!p){if(existing)Store.remove('annotations',markerId);return;}var marker={id:markerId,incident_id:id,scope:'sit',tool:key,label:'',location_name:p.address,form_field:key,color:'#60A5FA',width:100,height:46,geom:{type:'Point',coordinates:[p.lng,p.lat]},created_at:new Date().toISOString()};if(existing)Store.update('annotations',markerId,marker);else Store.insert('annotations',marker);});
   var updated=Store.update('incidents',id,patch);U.emit('data');if(window.Situation&&Situation.showFormLocations)Situation.showFormLocations(updated);return updated;
  }
  function open(id){
   if(id!==ID)return;var inc=Store.get('incidents',id);if(!inc)return;
   var d=inc.report_form||{},positions=JSON.parse(JSON.stringify(d.positions||{}));
-  var body='<form class="incident-report-form"><div class="incident-form-tabs" role="tablist" aria-label="Incident form sections">'+groups.map(function(g,i){return '<button type="button" role="tab" id="incident-tab-'+g.id+'" aria-controls="incident-pane-'+g.id+'" aria-selected="'+(!i)+'" data-form-tab="'+g.id+'">'+g.label+'</button>';}).join('')+'</div>'+groups.map(function(g,i){return '<section class="incident-form-pane" id="incident-pane-'+g.id+'" role="tabpanel" aria-labelledby="incident-tab-'+g.id+'"'+(i?' hidden':'')+'>'+(i?'':'<label class="incident-form-field full"><span>Report number</span><input value="'+esc(id)+'" readonly></label>')+(g.id==='people'?'<div class="incident-form-photo full"><label class="incident-form-field">POI photo<input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-form-poi></label><img data-form-poi-preview hidden style="max-width:100%;max-height:180px;object-fit:contain"><span data-form-poi-error role="status"></span></div>':'')+g.fields.map(function(f){return field(f,d);}).join('')+'</section>';}).join('')+'<div class="incident-form-footer"><button type="button" class="btn" data-form-cancel>Cancel</button><button type="submit" class="btn primary">Save report</button></div></form>';
-  var dialog=UI.dialog({title:id+' · Incident form',icon:'report',size:'wide',movable:true,body:body});dialog.el.classList.add('incident-form-dialog');
+  var body='<form class="incident-report-form"><div class="incident-form-tabs" role="tablist" aria-label="Incident form sections">'+groups.map(function(g,i){return '<button type="button" role="tab" id="incident-tab-'+g.id+'" aria-controls="incident-pane-'+g.id+'" aria-selected="'+(!i)+'" data-form-tab="'+g.id+'">'+g.label+'</button>';}).join('')+'</div>'+groups.map(function(g,i){return '<section class="incident-form-pane" id="incident-pane-'+g.id+'" role="tabpanel" aria-labelledby="incident-tab-'+g.id+'"'+(i?' hidden':'')+'>'+(g.id==='people'?'<div class="incident-form-photo full"><label class="incident-form-field">POI photo<input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-form-poi></label><img data-form-poi-preview hidden style="max-width:100%;max-height:180px;object-fit:contain"><span data-form-poi-error role="status"></span></div>':'')+g.fields.map(function(f){return field(f,d);}).join('')+'</section>';}).join('')+'<div class="incident-form-footer"><button type="button" class="btn" data-form-cancel>Cancel</button><button type="submit" class="btn primary">Save report</button></div></form>';
+  var dialog=UI.dialog({title:Store.isIncidentDraft(inc)?'Add incident details':Store.incidentLabel(inc)+' · Incident form',icon:'report',size:'wide',movable:true,body:body});dialog.el.classList.add('incident-form-dialog');
   var form=dialog.el.querySelector('form'),photoSrc=null,photoPending=false;
   form.querySelector('[data-form-poi]').onchange=async function(e){photoPending=true;try{photoSrc=await PoiUpload.read(e.target.files[0]);var img=form.querySelector('[data-form-poi-preview]');img.src=photoSrc;img.hidden=false;form.querySelector('[data-form-poi-error]').textContent='';}catch(err){photoSrc=null;form.querySelector('[data-form-poi-error]').textContent=err.message;}finally{photoPending=false;}};
   function tab(id){form.querySelectorAll('[data-form-tab]').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.formTab===id));});form.querySelectorAll('.incident-form-pane').forEach(function(p){p.hidden=p.id!=='incident-pane-'+id;});}
@@ -112,13 +122,12 @@
   var changed=true;while(changed){changed=false;Store.TABLES.forEach(function(t){if(shared.indexOf(t)>=0)return;Store.all(t).forEach(function(r){if(ids[r.id])return;var linked=Object.keys(r).some(function(k){return /_id$/.test(k)&&ids[r[k]];});if(linked){ids[r.id]=true;targets.push([t,r.id]);changed=true;}});});}
   targets.reverse().forEach(function(row){Store.remove(row[0],row[1]);});
   ['units','bodycams','traffic_cameras'].forEach(function(t){Store.all(t).filter(function(r){return r.incident_id===id||r.home_incident_id===id;}).forEach(function(r){var patch={};if(r.incident_id===id)patch.incident_id=null;if(r.home_incident_id===id)patch.home_incident_id=null;Store.update(t,r.id,patch);});});
-  var seed=(SEED.incidents||[]).filter(function(r){return r.id===id;})[0]||{};
-  Store.update('incidents',id,{situation_picture_summary:null,situation_summary_at:null,report_form:null,report_form_saved_at:null,poi_upload:null,poi_id:null,summary:'',description:'',casualty_count:0,injuries:null,weapon:null,voi:null,has_ops_plan:false,ops_plan:null,ops_plan_id:null,potential_route:[],route_waypoints:[],title:seed.title||id,type:seed.type||'',place:seed.place||'',lat:seed.lat,lng:seed.lng,severity:seed.severity||'Low',reported_at:seed.reported_at});
-  U.emit('data');U.emit('live');UI.toast(id+' data reset.');
+  Store.update('incidents',id,{situation_picture_summary:null,situation_summary_at:null,report_form:null,report_form_saved_at:null,poi_upload:null,poi_id:null,summary:'',description:'',casualty_count:0,injuries:null,weapon:null,voi:null,has_ops_plan:false,ops_plan:null,ops_plan_id:null,potential_route:[],route_waypoints:[],title:'',type:'',place:'',lat:null,lng:null,severity:'',reported_at:null,reported_at_ms:null});
+  U.emit('data');U.emit('live');UI.toast('Incident draft cleared.');
  }
- function confirmReset(){var d=UI.dialog({title:'Reset '+ID+' data?',icon:'report',size:'mid',body:'<p>This clears the report, POI photos, calls, updates, deployments and annotations for '+ID+'. Assigned resources will be unlinked. Other incidents are kept.</p><p>This cannot be undone.</p>',foot:'<button class="btn" data-reset-cancel>Cancel</button><button class="btn primary" data-reset-confirm>Reset incident data</button>'});d.el.querySelector('[data-reset-cancel]').onclick=function(){d.close();};d.el.querySelector('[data-reset-confirm]').onclick=function(){resetIncident(ID);d.close();};}
+ function confirmReset(){var d=UI.dialog({title:'Reset incident data?',icon:'report',size:'mid',body:'<p>This clears the report, POI photos, attached images, calls, updates, deployments and annotations for this incident. Assigned resources will be unlinked. Other incidents are kept.</p><p>This cannot be undone.</p>',foot:'<button class="btn" data-reset-cancel>Cancel</button><button class="btn primary" data-reset-confirm>Reset incident data</button>'});d.el.querySelector('[data-reset-cancel]').onclick=function(){d.close();};d.el.querySelector('[data-reset-confirm]').onclick=function(){resetIncident(ID);d.close();};}
  document.addEventListener('click',function(e){if(e.target.closest('[data-edit-incident-form]'))open(ID);if(e.target.closest('[data-reset-incident-form]'))confirmReset();});
 
- function showOnMap(inc,map){if(!inc.report_form||!map)return;var popup=new maplibregl.Popup({maxWidth:'350px',offset:26,closeButton:true,closeOnClick:false,className:'incident-report-callout'}).setLngLat([inc.lng,inc.lat]).setHTML(sidePanel(inc)).addTo(map);UI.mapPopup(popup,map);}
+ function showOnMap(inc,map){if(!inc.report_form||!Store.validLocation(inc)||!map)return;var popup=new maplibregl.Popup({maxWidth:'350px',offset:26,closeButton:true,closeOnClick:false,className:'incident-report-callout'}).setLngLat([inc.lng,inc.lat]).setHTML(sidePanel(inc)).addTo(map);UI.mapPopup(popup,map);}
  window.IncidentForm={sidePanel:sidePanel,open:open,apply:apply,reset:resetIncident,showOnMap:showOnMap};
 })();

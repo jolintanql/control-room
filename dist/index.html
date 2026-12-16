@@ -13,10 +13,10 @@
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="">
+<link rel="stylesheet" href="assets/leaflet/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="assets/maplibre/maplibre-gl.css" crossorigin="">
 <link rel="stylesheet" href="css/tokens.css?v66">
-<link rel="stylesheet" href="css/app.css?v241">
+<link rel="stylesheet" href="css/app.css?rush-activation-list-v1">
 <style>
   #bodyOverlay { position: absolute; inset: 0; z-index: 1200; background: var(--bg-panel); display: flex; flex-direction: column; }
   #bodyOverlay[hidden] { display: none; }
@@ -40,19 +40,14 @@
   </nav>
   <div class="restore-bar" id="restoreBar"></div>
   </div>
-  <div class="global-search" id="globalSearch"><label class="global-search-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="globalSearchInput" placeholder="Search incidents, resources, cameras" aria-label="Global search" autocomplete="off" aria-expanded="false" aria-controls="globalSearchResults"></label><div class="global-search-results" id="globalSearchResults" hidden></div></div>
-  <div class="top-tools"><time id="toolbarDateTime" class="toolbar-datetime" aria-label="Current Singapore date and time"><span data-toolbar-date></span><span data-toolbar-time></span></time><details class="header-notifications" id="headerNotifications"><summary aria-label="Notifications" title="Notifications"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-2 9h16c0-1-2-2-2-9M10 20h4"/></svg><span class="notification-dot" hidden></span></summary><div class="notification-panel"><div class="notification-heading"><strong>Notifications</strong><button type="button" data-notifications-read>Mark all read</button></div><div class="notification-list"></div></div></details>
+  <div class="global-search" id="globalSearch"><label class="global-search-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="globalSearchInput" placeholder="Search incidents, hashtags, places…" aria-label="Global search" autocomplete="off" aria-expanded="false" aria-controls="globalSearchResults"></label><div class="global-search-results" id="globalSearchResults" hidden></div></div>
+  <div class="top-tools"><time id="toolbarDateTime" class="toolbar-datetime" aria-label="Current Singapore date and time"><span data-toolbar-date></span><span data-toolbar-time></span></time><details class="header-notifications" id="headerNotifications"><summary aria-label="Notifications" title="Notifications"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-2 9h16c0-1-2-2-2-9M10 20h4"/></svg><span class="notification-dot" hidden></span></summary><div class="notification-panel"><div class="notification-heading"><strong>Notifications</strong><button type="button" data-notifications-read>Mark routine alerts read</button></div><div class="notification-list"></div></div></details>
     <details class="dashboard-user-menu" id="dashboardUserMenu">
-      <summary aria-label="Switch dashboard user" title="Switch user">
+      <summary aria-label="Account details" title="Account details">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
         <span id="dashboardUserLabel">ECG</span>
       </summary>
-      <div class="dashboard-user-options" role="group" aria-label="Choose user">
-        <small>SWITCH USER</small>
-        <button type="button" data-dashboard-user="ECG"><span class="user-avatar">ECG</span><span><b>ECG</b><small>Call operations</small></span><span class="user-check" aria-hidden="true">✓</span></button>
-        <button type="button" data-dashboard-user="IWG"><span class="user-avatar">IWG</span><span><b>IWG</b><small>Resources and incidents</small></span><span class="user-check" aria-hidden="true">✓</span></button>
-        <button type="button" data-dashboard-user="SMO"><span class="user-avatar">SMO</span><span><b>SMO</b><small>Resource oversight</small></span><span class="user-check" aria-hidden="true">✓</span></button>
-      </div>
+      <div class="dashboard-user-options"></div>
     </details>
   </div>
 </header>
@@ -98,16 +93,33 @@
     <div id="sitListWrap" style="display:contents"><div class="board" id="sitList"></div></div>
     <div class="case-bar" id="caseBar"></div>
     <div class="sit-body" id="sitDetail">
+      <div id="simulatorHost" style="display:contents"></div>
       <aside id="sitLayersPanel" class="situation-layers-panel" aria-label="Situation map layers">
-        <div class="sit-layers-head" id="sitLayersHandle" tabindex="0" title="Drag to move map layers"><span class="sit-layer-title">Map layers</span><button type="button" class="ops-clear-all" data-ops-reset="sit" title="Clear all filters">Clear filters</button><button type="button" class="iconbtn" data-sit-layers-float aria-label="Pop out map layers"></button></div>
+        <div class="sit-layers-head" id="sitLayersHandle" tabindex="0" title="Drag to move map layers"><span class="sit-layer-title">Map layers</span><button type="button" class="ops-clear-all" data-ops-reset="sit" title="Clear all filters">Clear filters</button><button type="button" class="iconbtn" data-sit-layers-float aria-label="Pop out map layers"></button><button type="button" class="iconbtn" data-sit-collapse="layers" aria-label="Collapse Map layers" aria-expanded="true" aria-controls="sitLayersPanel" title="Collapse Map layers"></button></div>
         <div id="sitLayersBody" class="sit-layers-body"></div>
       </aside>
       <div class="sit-map-col" id="sitMapCol">
+        <button type="button" class="sit-panel-tab sit-panel-tab-layers" data-sit-panel-tab data-sit-collapse="layers" aria-controls="sitLayersPanel" aria-expanded="false" aria-label="Expand Map layers" title="Expand Map layers" hidden><span>Map layers</span><i aria-hidden="true"></i></button>
+        <button type="button" class="sit-panel-tab sit-panel-tab-report" data-sit-panel-tab data-sit-collapse="report" aria-controls="report" aria-expanded="false" aria-label="Expand Situation report" title="Expand Situation report" hidden><span>Situation report</span><i aria-hidden="true"></i></button>
           <div class="map-tools" id="miniDrawHost">
-            <div class="toolbar" id="miniDrawBar" aria-label="Drawing tools"></div>
+            <div class="toolbar" id="miniDrawBar" aria-label="Annotation tools">
+              <div id="miniDrawTools"></div>
+              <button type="button" class="iconbtn measure-toggle" data-sit-measure title="Measure" aria-label="Measure" aria-expanded="false"></button>
+              <button type="button" class="iconbtn scan-toggle" data-sit-scan title="Scan" aria-label="Scan" aria-pressed="false"></button>
+              <button type="button" class="btn sm" data-sit-move-selected hidden>Move annotation</button>
+              <button type="button" class="btn sm" data-sit-hide-selected hidden>Hide from map</button>
+              <details class="sit-hidden-menu" data-sit-hidden-menu name="annotation-palette-s">
+                <summary class="btn sm"><span>Hidden items</span><b hidden></b></summary>
+                <div class="sit-hidden-panel">
+                  <div data-sit-hidden-list></div>
+                  <button type="button" class="btn sm" data-sit-items-restore hidden>Show all</button>
+                </div>
+              </details>
+            </div>
+            <div id="sitExport"><button class="btn sm" data-export-sit>Export</button><span data-export-options hidden><button class="btn sm" data-jpg>Download JPG</button> <button class="btn sm" data-present>Present</button></span></div>
           </div>
         <div class="map-wrap" id="sitMapWrap">
-          <div id="miniMap" class="map-el nobase" aria-label="Case area map"></div>
+          <div id="miniMap" class="map-el nobase" aria-label="Case area map" tabindex="0"></div>
           <div class="mini-toggles map-fit-control" id="miniToggles"></div>
           <div class="map-notice" id="miniNotice" hidden></div>
           <div class="draw-hint" id="miniHint" style="bottom:56px" hidden></div>
@@ -127,59 +139,88 @@
 <div id="toasts" aria-live="polite"></div>
 
 <!-- External libraries (CDN). If any fail, the site still works. -->
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin=""></script>
+<script src="assets/leaflet/leaflet.js" crossorigin=""></script>
+<script src="assets/maplibre/maplibre-gl.js" crossorigin=""></script>
 
 <!-- Optional site config (e.g. a default basemap key restricted to your domain). -->
-<script src="js/site-config.js?v125"></script>
+<script src="js/site-config.js?direct-dashboard-entry-v1"></script>
 
-<script src="js/util.js?v239"></script>
+<script src="js/util.js?outfit-single-v2"></script>
 <script>
-// Clear existing drawing overlays once per browser, including saved layer preferences.
-if (!U.lsGet('annotation-cleanup-v1', false)) {
-  var cleanMainLayers = U.lsGet('layers', {}); cleanMainLayers.markings = false; U.lsSet('layers', cleanMainLayers);
-  var cleanCaseLayers = U.lsGet('miniLayers', {}); cleanCaseLayers.markings = false; U.lsSet('miniLayers', cleanCaseLayers);
-  U.lsSet('annotation-cleanup-v1', true);
+// Restore the map display without touching the saved drawings or individual hidden items.
+if (!U.lsGet('map.markingsRestored.v255', false)) {
+  ['layers', 'miniLayers'].forEach(function(key) {
+    var layers = U.lsGet(key, {}) || {};
+    layers.markings = true;
+    layers.buildings3d = true;
+    U.lsSet(key, layers);
+  });
+  U.lsSet('mode3d', true);
+  U.lsSet('map.markingsRestored.v255', true);
 }
 </script>
-<script src="data/seed-base.js?v66"></script>
-<script src="data/seed-ops.js?v118"></script>
-<script src="data/seed-review.js?v155"></script>
-<script src="data/seed-incidents.js?v138"></script>
-<script src="data/seed-robbery.js?v193"></script>
-<script src="data/clear-incidents.js?v202"></script>
-<script src="js/store.js?v206"></script>
+<script src="data/seed-base.js?operations-profiles-v1"></script>
+<script src="data/seed-ops.js?kallang-removal"></script>
+<script src="data/seed-review.js?v-two-subjects"></script>
+<script src="data/seed-incidents.js?tampines-riot-v1"></script>
+<script src="data/seed-robbery.js?visual-description-v2"></script>
+<script src="data/seed-resource-availability.js"></script>
+<script src="data/seed-sudden-rush.js?tampines-riot-v1"></script>
+<script src="data/seed-linked-incidents.js"></script>
+<script src="data/seed-resource-status.js"></script>
+<script src="data/clear-incidents.js?v203"></script>
+<script src="data/seed-deployment-timing.js?shift-response-v1"></script>
+<script src="data/seed-non-urgent-dispatch.js?map-recovery-v2"></script>
+<script src="data/seed-unit-crews.js?resource-crew-v3"></script>
+<script src="data/seed-dashboard-assignments.js?v2"></script>
+<script src="js/store.js?tampines-riot-v1"></script>
 <script src="data/unit-routes.js?v188"></script>
 <script src="js/vehicle-motion.js?v188"></script>
-<script src="js/manhunt.js?v193"></script>
-<script src="js/rules.js?v181"></script>
-<script src="js/poi-updates.js?v185"></script>
-<script src="js/ui.js?v217"></script>
-<script src="js/basemap.js?v128"></script>
-<script src="js/poi-upload.js?v210"></script>
-<script src="js/image-annotations.js?v229"></script>
+<script src="js/manhunt.js?sitpic-brief-replay-v1"></script>
+<script src="js/rules.js?linked-incidents-v1"></script>
+<script src="js/poi-updates.js?v-uds-record"></script>
+<script src="js/ui.js?incident-click-v1"></script>
+<script src="js/basemap.js?v-camera-display-1"></script>
+<script src="js/poi-upload.js?v-two-subjects"></script>
+<script src="js/image-annotations.js?v232"></script>
 <script src="js/casualty-template.js?v238"></script>
-<script src="js/draw.js?v241"></script>
-<script src="js/draw-gl.js?v229"></script>
+<script src="js/draw.js?incident-label-top-v1"></script>
+<script src="js/draw-gl.js?incident-label-v1"></script>
 <script src="js/projection.js?v70"></script>
 <script src="js/person.js?v177"></script>
-<script src="js/subject-review.js?v184"></script>
-<script src="js/cams.js?v216"></script>
-<script src="js/pins.js?v240"></script>
-<script src="js/footage-stills.js?v192"></script>
-<script src="data/worship-footprints.js?v120"></script>
-<script src="js/worship-layer.js?v120"></script>
-<script src="js/operational-filters.js?v240"></script>
-<script src="js/mapview.js?v214"></script>
+<script src="js/subject-description.js?subject-observations-v1"></script>
+<script src="js/subject-review.js?v-poi-summary"></script>
+<script src="js/camera-coverage.js?v-fixed-range-1"></script>
+<script src="js/cams.js?polygon-label-v1"></script>
+<script src="js/pins.js?incident-label-top-v1"></script>
+<script src="data/lta-traffic-cameras.js?v1"></script>
+<script src="js/lta-traffic-cameras.js?v-camera-display-1"></script>
+<script src="js/footage-stills.js?camera-path-v1"></script>
+<script src="data/reference-overlays.js?solid-mrt-reference-places-v1"></script>
+<script src="js/reference-overlays.js?map-place-badges-v1"></script>
+<script src="js/operational-filters.js?incident-bulk-v2"></script>
+<script src="data/scan-preschools.js?v1"></script>
+<script src="data/scan-osm-places.js?v2"></script>
+<script src="data/lta-bus-stops.js"></script>
+<script src="js/reference-places.js?reference-contrast-v1"></script>
+<script src="js/map-measure.js?measure-navy-v1"></script>
+<script src="js/location-scan.js?scdf-label-v1"></script>
+<script src="js/mapview.js?incident-board-preview-v1"></script>
 <script src="js/form-locations.js?v206"></script>
-<script src="js/incident-form.js?v233"></script>
-<script src="js/situation-summary.js?v240"></script>
-<script src="js/situation.js?v240"></script>
-<script src="js/view3d.js?v228"></script>
-<script src="js/dashboard.js?v200"></script>
+<script src="js/incident-form.js?v-nature-dropdown-1"></script>
+<script src="js/situation-summary.js?brief-shared-map-v1"></script>
+<script src="js/incident-images.js?v3"></script>
+<script src="js/sudden-rush.js?sitpic-single-roster-v1"></script>
+<script src="js/response-timing.js?sequential-stages-v1"></script>
+<script src="js/situation.js?sitpic-brief-replay-v1"></script>
+<script src="js/view3d.js?reference-style-v1"></script>
+<script src="js/notifications.js?r4-alert-board-v1"></script>
+<script src="js/widget-xlsx.js"></script>
+<script src="js/dashboard.js?rush-activation-list-v1"></script>
 <script src="js/live.js?v166"></script>
-<script src="js/app.js?v220"></script>
-<script src="js/account.js?v190"></script>
-<script src="js/header-tools.js?v201"></script>
+<script src="js/app.js?incident-board-preview-v1"></script>
+<script src="js/account.js?profile-switch-v1"></script>
+<script src="js/header-tools.js?resource-status-v1"></script>
+<script src="js/display-settings.js?display-clean-v1"></script>
 </body>
 </html>

@@ -15,10 +15,10 @@
   var TABLES = ['incidents', 'units', 'calls', 'bodycams', 'divisions', 'intel_log', 'annotations',
     'ops_actions', 'deployments', 'caller_profiles', 'sightings', 'traffic_cameras', 'pois',
     'poi_potential', 'poi_images', 'poi_reports', 'identity_candidates', 'identity_probes',
-    'identity_features', 'identifications'];
+    'identity_features', 'identifications', 'incident_images'];
 
-  var TIME_FIELDS = ['reported_at', 'time', 'started_at', 'taken_at', 'created_at', 'assigned_at', 'eta', 'decided_at', 'last_hit'];
-  var JSON_FIELDS = ['geom', 'features', 'clothing', 'incident_ids', 'features_match', 'remarks', 'record_history', 'voi','route_waypoints','potential_route','report_form'];
+  var TIME_FIELDS = ['reported_at', 'time', 'started_at', 'taken_at', 'created_at', 'updated_at', 'assigned_at', 'dispatched_at', 'acknowledged_at', 'ack_at', 'arrived_at', 'at_scene_at', 'engaged_at', 'engagement_ended_at', 'released_at', 'returned_at', 'eta', 'decided_at', 'last_hit'];
+  var JSON_FIELDS = ['geom', 'features', 'clothing', 'incident_ids', 'features_match', 'remarks', 'record_history', 'voi','route_waypoints','potential_route','report_form','expected_resource_types','sudden_rush_requirements','sudden_rush'];
 
   var db = {};
   var mode = 'local';        // 'api' or 'local'
@@ -30,8 +30,17 @@
     return [];
   }
   function hydrate(row) {
+    if(row.id==='DEMO-CAND-2-0'&&row.training_ic==='DEMO-IC-9000'){
+      var record=window.SEED.identity_candidates.find(function(candidate){return candidate.id===row.id;});
+      if(record)row.training_ic=record.training_ic;
+    }
     var scenario=window.SCENARIO_ROWS&&window.SCENARIO_ROWS[row.id];
     if(scenario&&row.scenario_revision!==scenario.scenario_revision)Object.assign(row,clone(scenario));
+    ['status','deployment_status'].forEach(function(key){
+      if(/^on scene$/i.test(row[key]))row[key]='At scene';
+      if(/^pursuit check$/i.test(row[key]))row[key]='Engaged';
+    });
+    if(scenario&&typeof row.description==='string'&&row.description.replace(/\bESP\b/g,'UDS')===scenario.description)row.description=scenario.description;
     ['summary','caption','text','action','name','custody_note','author','decided_by'].forEach(function(key){
       if(typeof row[key]!=='string')return;
       row[key]=row[key].replace(/^Fictional demo: /,'').replace(/\. Synthetic demo image\./g,'.').replace(/, synthetic demo image\./g,'.').replace(/ \(fictional\)/g,'').replace(/ \(demo(?:, no login)?\)/g,'').replace(/Demo custody conflict: recorded in custody/g,'Recorded in custody').replace(/Demo record: not in custody/g,'Not in custody').replace(/ This is a recorded demo assignment, not a live dispatch integration\./g,'').replace(/No candidate confirmed by demo\./g,'No candidate confirmed.');
@@ -49,9 +58,46 @@
       }
     });
     ['features','clothing','remarks','features_match'].forEach(function(f){if(row[f]!=null)row[f]=listValue(row[f]);});
+    if(!row.incident_id && window.DEMO_RESOURCE_ASSIGNMENTS?.[row.id])row.incident_id=window.DEMO_RESOURCE_ASSIGNMENTS[row.id];
+    if(row.callsign==='K9-G71'&&row.incident_id==='INC-0425')row.incident_id='INC-0426';
+    if(row.id==='INC-0425'&&window.DEMO_RUSH_0425){
+      if(row.title==='Serious road collision'){
+        const seed=SEED.incidents.find(incident=>incident.id===row.id);
+        Object.assign(row,{title:seed.title,type:seed.type,summary:seed.summary});
+      }
+      if(!Object.hasOwn(row,'sudden_rush') || row.sudden_rush?.type==='Traffic incident response'){
+        row.sudden_rush=clone(DEMO_RUSH_0425);
+      }
+    }
+    if(row.incident_id==='INC-0425'&&row.text==='Motorcycle and car collision.'){
+      row.text='A large group is fighting. Two people appear injured.';
+    }
+    var demoRush=window.DEMO_RUSH_0424;
+    if(demoRush&&row.id==='INC-0424'&&!Object.hasOwn(row,'sudden_rush')){
+      row.sudden_rush=clone(demoRush.plan);
+    }
+    if(demoRush&&row.id===demoRush.assignment.id&&row.incident_id==='INC-0424'&&!Object.hasOwn(row,'sudden_rush_id')){
+      ['sudden_rush_id','slot_number','division','role'].forEach(function(field){
+        row[field]=row[field]??demoRush.assignment[field];
+      });
+    }
+    var demoDispatch=window.DEMO_DISPATCH_TIMES?.[row.id];
+    if(demoDispatch&&demoDispatch.incidentId===row.incident_id&&
+      row.dispatch_timing_seed_revision!==demoDispatch.patch.dispatch_timing_seed_revision){
+      Object.assign(row,demoDispatch.patch);
+    }
     TIME_FIELDS.forEach(function (f) {
       if (row[f] != null) row[f + '_ms'] = U.parseT(row[f]);
     });
+    if(row.id==='INC-0423'){
+      var point=row.report_form&&row.report_form.positions&&row.report_form.positions.location;
+      row.lat=validLocation(point)?point.lat:null;
+      row.lng=validLocation(point)?point.lng:null;
+      if(isIncidentDraft(row)){
+        row.title=row.type=row.place=row.division=row.severity='';
+        row.reported_at=row.reported_at_ms=null;
+      }
+    }
     if (row.motion === 'false') row.motion = false;
     if (row.motion === 'true') row.motion = true;
     return row;
@@ -69,7 +115,7 @@
 
   // ---------- local overlay ----------
   function localOverlay(table) { return U.lsGet('db.' + table, { put: {}, del: {} }); }
-  function saveOverlay(table, ov) { U.lsSet('db.' + table, ov); }
+  function saveOverlay(table, ov) { return U.lsSet('db.' + table, ov); }
 
   function loadLocal() {
     TABLES.forEach(function (t) {
@@ -108,7 +154,7 @@
     });
   }
   function apiSend(method, table, row) {
-    if (mode !== 'api') return Promise.resolve();
+    if (mode !== 'api'||table==='incident_images') return Promise.resolve();
     var url = 'tables/' + table + (method === 'POST' ? '' : '/' + encodeURIComponent(row.id));
     var body = method === 'DELETE' ? undefined : JSON.stringify(serial(clean(row)));
     return fetchJSON(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: body }, 6000)
@@ -127,6 +173,11 @@
     return apiList('incidents').then(function () {
       mode = 'api';
       return Promise.all(TABLES.map(function (t) {
+        if(t==='incident_images'){
+          var overlay=localOverlay(t);
+          db[t]=Object.values(overlay.put).map(hydrate);
+          return Promise.resolve();
+        }
         return apiList(t).then(function (rows) {
           var have = {};
           rows.forEach(function (r) { have[r.id] = true; });
@@ -156,13 +207,13 @@
     (db.pois||[]).forEach(function(p){if(cleared.indexOf(p.incident_id)>=0)pois[p.id]=true;});
     TABLES.forEach(function(t){
       db[t]=(db[t]||[]).filter(function(r){
-        var remove=cleared.indexOf(r.incident_id)>=0||!!pois[r.poi_id];
+        var remove=t!=='incident_images'&&t!=='annotations'&&(cleared.indexOf(r.incident_id)>=0||!!pois[r.poi_id]);
         if(remove){persistLocal(t,r,true);if(t==='poi_images')removedImages[r.id]=true;}
         return !remove;
       });
       if(mode==='local'){
         var ov=localOverlay(t);
-        Object.keys(ov.put).forEach(function(id){var r=ov.put[id];if(cleared.indexOf(r.incident_id)>=0||pois[r.poi_id]){delete ov.put[id];ov.del[id]=1;}});
+        Object.keys(ov.put).forEach(function(id){var r=ov.put[id];if(t!=='incident_images'&&t!=='annotations'&&(cleared.indexOf(r.incident_id)>=0||pois[r.poi_id])){delete ov.put[id];ov.del[id]=1;}});
         (window.SCENARIO_REMOVED&&SCENARIO_REMOVED[t]||[]).forEach(function(id){delete ov.put[id];ov.del[id]=1;});
         saveOverlay(t,ov);
       }
@@ -176,7 +227,6 @@
       persistLocal('incidents',row,false);
     });
     Object.keys(removedImages).forEach(function(id){U.lsSet('footageNote.'+id,'');});
-    if(cleared.indexOf(U.lsGet('sitCase',null))>=0)U.lsSet('sitCase',null);
   });
 
   // ---------- public ----------
@@ -190,11 +240,11 @@
   function where(t, fn) { return all(t).filter(fn); }
 
   function persistLocal(t, row, del) {
-    if (mode === 'api') return;
+    if (mode === 'api'&&t!=='incident_images') return;
     var ov = localOverlay(t);
     if (del) { ov.del[row.id] = 1; delete ov.put[row.id]; }
     else { ov.put[row.id] = clean(row); delete ov.del[row.id]; }
-    saveOverlay(t, ov);
+    return saveOverlay(t, ov);
   }
 
   // ephemeral = true: live-generated demo rows kept in memory only (not saved).
@@ -202,17 +252,31 @@
     if (!row.id) row.id = U.uid(t.slice(0, 3).toUpperCase());
     hydrate(row);
     if (ephemeral) row._live = true;
+    var localNote=mode==='local'&&t==='ops_actions'&&row.status==='Note';
+    if (!ephemeral && (t==='incident_images'||localNote) && !persistLocal(t,row)){
+      throw new Error(localNote?'Browser storage is full or unavailable. The note was not saved.':
+        'Browser storage is full or unavailable. Try a smaller image or remove an attachment.');
+    }
     (db[t] = db[t] || []).push(row);
-    if (!ephemeral) { persistLocal(t, row); apiSend('POST', t, row); }
+    if (!ephemeral && t!=='incident_images'&&!localNote) { persistLocal(t, row); apiSend('POST', t, row); }
     U.emit('store:' + t, { op: 'insert', row: row });
     return row;
   }
   function update(t, id, patch, quiet) {
     var r = get(t, id);
     if (!r) return null;
+    if (!quiet && t==='incident_images' && !persistLocal(t,Object.assign({},r,patch)))
+      throw new Error('Browser storage is full or unavailable. The map position was not saved.');
+    var sightingUpdate = !quiet && t==='annotations' && Object.hasOwn(patch,'sighting_details');
+    if (sightingUpdate && mode!=='api' && !persistLocal(t,Object.assign({},r,patch)))
+      throw new Error('Browser storage is full or unavailable. The sighting could not be saved.');
     Object.keys(patch).forEach(function (k) { r[k] = patch[k]; });
+    if(t==='incidents'&&!quiet&&!Object.hasOwn(patch,'updated_at'))r.updated_at=new Date().toISOString();
     hydrate(r);
-    if (!quiet) { persistLocal(t, r); apiSend('PUT', t, r); }
+    if (!quiet && t!=='incident_images') {
+      if (!sightingUpdate) persistLocal(t, r);
+      apiSend('PUT', t, r);
+    }
     U.emit('store:' + t, { op: 'update', row: r });
     return r;
   }
@@ -243,7 +307,19 @@
     return added;
   }
 
+  function validLocation(row) {
+    return !!row&&Number.isFinite(row.lat)&&Number.isFinite(row.lng)&&Math.abs(row.lat)<=90&&Math.abs(row.lng)<=180;
+  }
+  function isIncidentDraft(row) {
+    return !!row&&row.id==='INC-0423'&&!(row.report_form&&String(row.report_form.nature||'').trim());
+  }
+  function incidentLabel(row) {
+    if(row.id!=='INC-0423')return row.id;
+    return row.report_form&&String(row.report_form.number||'').trim()||'INC_';
+  }
+
   window.Store = {
+    validLocation:validLocation,isIncidentDraft:isIncidentDraft,incidentLabel:incidentLabel,
     ready: ready, listValue:listValue, poiForIncident:poiForIncident, all: all, get: get, where: where, insert: insert, update: update, remove: remove,
     exportAll: exportAll, importAll: importAll, TABLES: TABLES,
     mode: function () { return mode; }, note: function () { return apiNote; }

@@ -5,7 +5,7 @@
 
   // A shared stack for map previews, popout panels and dialog windows.
   var windowLayer = 13000;
-  var windowSelector = '.dlg-back,.panel.floating,.report.floating,.pwin,.candidate-widget,.camera-preview:not(.anchored),.map-popup-window';
+  var windowSelector = '.dlg-back,.panel.floating,.report.floating,.pwin,.candidate-widget,.camera-preview:not(.anchored),.map-popup-window,[data-floating-window]';
   function bringToFront(el) {
     if (!el) return;
     var surface = el.closest(windowSelector) || el;
@@ -58,17 +58,18 @@
   function section(key, title, bodyHtml, opts) {
     opts = opts || {};
     var f = isFolded(key, opts.folded);
-    return '<div class="sec' + (f ? ' folded' : '') + '" data-sec="' + esc(key) + '">' +
-      '<div class="sec-head" role="button" tabindex="0" aria-expanded="' + (!f) + '">' + ic('chevD', 14, 'chev') +
+    var head = '<div class="sec-head" role="button" tabindex="0" aria-expanded="' + (!f) + '">' + ic('chevD', 14, 'chev') +
       (opts.icon ? ic(opts.icon, 14) : '') + '<span>' + esc(title) + '</span>' +
       (opts.count != null ? '<span class="count">' + esc(opts.count) + '</span>' : '') +
-      (opts.extra || '') + '</div>' +
-      '<div class="sec-body">' + bodyHtml + '</div></div>';
+      (opts.extra || '') + '</div>';
+    if (opts.headerActions) head = '<div class="sec-heading-row">' + head + opts.headerActions + '</div>';
+    return '<div class="sec' + (f ? ' folded' : '') + '" data-sec="' + esc(key) + '">' +
+      head + '<div class="sec-body">' + bodyHtml + '</div></div>';
   }
   document.addEventListener('click', function (e) {
     var h = e.target.closest('.sec-head');
     if (!h || e.target.closest('button, input, select, label')) return;
-    var s = h.parentNode, key = s.getAttribute('data-sec');
+    var s = h.closest('[data-sec]'), key = s.getAttribute('data-sec');
     var f = !s.classList.contains('folded');
     s.classList.toggle('folded', f);
     h.setAttribute('aria-expanded', String(!f));
@@ -321,10 +322,15 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.parentNode.removeChild(a); }, 500);
   }
 
-  function sevBadge(s) { return '<span class="badge ' + String(s).toLowerCase() + '">' + esc(s) + '</span>'; }
+  function sevBadge(s) {
+    var level = String(s || '').toLowerCase();
+    var tone = {critical:'red', high:'yellow', medium:'yellow', low:'green'}[level] || 'neutral';
+    var label = s || 'Severity not recorded';
+    return '<span class="severity-triangle severity-'+tone+'" role="img" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+ic('alert',18)+'</span>';
+  }
   function statusBadge(s) {
-    var cls = { 'Live': 'live', 'On scene': 'ok', 'Available': 'ok', 'Online': 'ok', 'Searching': 'warn', 'En route': 'warn', 'Cordon': 'warn',
-      'Pursuit check': 'bad', 'Recorded': 'outline', 'Offline': 'bad', 'Degraded': 'warn', 'Active': 'bad', 'Pending': 'warn', 'Closed': 'outline', 'Done': 'ok' }[s] || 'outline';
+    var cls = { 'Live': 'live', 'At scene': 'ok', 'Available': 'ok', 'Online': 'ok', 'Searching': 'warn', 'En route': 'warn', 'Cordon': 'warn',
+      'Engaged': 'bad', 'Recorded': 'outline', 'Offline': 'bad', 'Degraded': 'warn', 'Active': 'bad', 'Pending': 'warn', 'Closed': 'outline', 'Done': 'ok' }[s] || 'outline';
     return '<span class="badge ' + cls + '">' + esc(s) + '</span>';
   }
   var UNIT_ICON = { frc: 'car', patrol: 'car', k9: 'dog', bike: 'bike', foot: 'policeman' };
@@ -332,7 +338,20 @@
   Object.assign(UNIT_ICON,{"ert": "policeman", "irt": "policeman", "tl": "policeman", "htuav": "unit-drone", "trs": "policeman", "cnu": "unit-headset", "soc": "unit-helmet", "gc": "policeman", "apd": "policeman", "tp": "bike", "grf": "policeman", "cpc": "unit-boat", "pib": "unit-boat", "cmd": "unit-boat", "amb": "ambulance", "ambulance": "ambulance", "pl": "car", "rt": "car", "fb": "unit-boat", "lfav": "car", "hmv": "car"});
   Object.assign(UNIT_KIND,{"ert": "ERT", "irt": "IRT", "tl": "TL", "htuav": "HTUAV Drone", "trs": "TRS", "cnu": "CNU", "soc": "SOC", "gc": "GC", "apd": "APD", "tp": "TP", "grf": "GRF", "cpc": "CPC", "pib": "PIB", "cmd": "CMD", "amb": "Ambulance", "ambulance": "Ambulance", "pl": "PL", "rt": "RT", "fb": "FB", "lfav": "LFAV", "hmv": "HMV"});
 
+  function showPanel(id) {
+    var panel = $('.panel[data-panel="' + id + '"]');
+    if (!panel) return;
+    var state = panelState(id);
+    if (!state.folded && !state.hidden) return;
+    state.folded = false;
+    state.hidden = false;
+    savePanel(id, state);
+    applyPanel(panel);
+    U.emit('layout');
+  }
+
   window.UI = {
+    showPanel: showPanel,
     bringToFront: bringToFront, mapPopup: mapPopup,
     section: section, isFolded: isFolded, setFolded: setFolded, foldAll: foldAll,
     initPanels: initPanels, dialog: dialog, topDialog: topDialog, prompt: prompt, toast: toast,

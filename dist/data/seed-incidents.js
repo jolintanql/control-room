@@ -52,8 +52,8 @@
   },
   {
     "id": "INC-0425",
-    "title": "Serious road collision",
-    "type": "Traffic",
+    "title": "Riot at Tampines Ave 5",
+    "type": "Riot",
     "severity": "Critical",
     "status": "Active",
     "lat": 1.352,
@@ -61,7 +61,7 @@
     "place": "Tampines Ave 5",
     "division": "DIV-G",
     "reported_at": "T-17m",
-    "summary": "Motorcycle and car collision. Two injured persons reported. Traffic control and medical response requested.",
+    "summary": "A large group was reported fighting at Tampines Ave 5. Two people were reported injured. Police and medical assistance were requested.",
     "casualty_count": 2,
     "has_ops_plan": true,
     "demo": true
@@ -316,7 +316,7 @@
     "lng": 103.94229999999999,
     "time": "T-16m",
     "duration_s": 81,
-    "text": "Motorcycle and car collision."
+    "text": "A large group is fighting. Two people appear injured."
   },
   {
     "id": "CALL-60426",
